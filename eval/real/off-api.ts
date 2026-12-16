@@ -10,7 +10,7 @@ let nextProductCall = 0;
 async function productTurn(): Promise<void> {
   const now = Date.now();
   const at = Math.max(now, nextProductCall);
-  nextProductCall = at + 700;
+  nextProductCall = at + Number(process.env.OFF_GAP_MS ?? 700);
   if (at > now) await sleep(at - now);
 }
 

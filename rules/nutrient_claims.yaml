@@ -84,7 +84,7 @@ claims:
     energyPercent: { nutrient: satFatG, percent: 10, kcalPerGram: 9 }
   - id: sugar-free
     label: sugar free
-    patterns: ['\bsugars?[\s-]?free\b', '\bsugarless\b', '(?<![\d.,])\b(zero|no|0\s?g|0\s?%|without|negligible)[\s-]?sugars?\b(?![\s-](added|alcohols?))']
+    patterns: ['(?<!\brefined[\s-])\bsugars?[\s-]?free\b', '\bsugarless\b', '(?<![\d.,])(?<!\badded\s)\b(zero|no|0\s?g|0\s?%|without|negligible)[\s-]?sugars?\b(?![\s-](added|alcohols?|required|adulteration))']
     nutrient: sugarsG
     unit: g
     max: { solid: 0.5, liquid: 0.5 }
@@ -209,7 +209,7 @@ comparative:
 
 # Regulation 6(1), page 5: non-addition of sugars.
 noAddedSugar:
-  patterns: ['\bno[\s-]added[\s-]sugars?\b', '\bno[\s-]sugars?[\s-]added\b', '\bwithout[\s-]added[\s-]sugars?\b', '\b(zero|0\s?g)[\s-]added[\s-]sugars?\b']
+  patterns: ['\bno[\s-]added[\s-]sugars?\b', '\bno[\s-]sugars?[\s-]added\b', '\bwithout[\s-]added[\s-]sugars?\b', '\b(zero|0\s?g)[\s-]added[\s-]sugars?\b', '\bno[\s-]added[\s-]0\s?%[\s-]sugars?\b']
   # 6(1)(a)(i): "no sugars of any type have been added (Examples: sucrose, glucose, honey, molasses, corn syrup, etc.)"
   # The examples, plus other sugars sold under their own names (Indian names included).
   sugarIngredients: ['sugar', 'sucrose', 'glucose', 'dextrose', 'fructose', 'maltose', 'lactose', 'galactose', 'honey', 'molasses', 'treacle', 'jaggery', 'gur', 'gud', 'khand', 'khandsari', 'mishri', 'shakkar', 'bura', 'corn syrup', 'invert syrup', 'golden syrup', 'maple syrup', 'date syrup', 'rice syrup', 'malt syrup', 'agave', 'cane juice', 'sugarcane']

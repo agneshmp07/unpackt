@@ -195,3 +195,33 @@ describe('real protein powder labels (wording)', () => {
     expect(by('R-RESTRICTED-DESCRIPTORS', pack(['Homemade taste', 'FRESH AND PURE'], BISCUIT)).flags).toEqual(['Homemade taste', 'FRESH AND PURE']);
   });
 });
+
+describe('wordings that are not a description of the food (overnight photo run)', () => {
+  const flagged = (claims: string[]) => evaluateAll(pack(claims, ['Wheat flour', 'Sugar'])).flags.map((f) => f.ruleId);
+  it('does not flag "healthy" about an ingredient, a body part, a person or a brand story', () => {
+    for (const text of ['SUPPORTS HEALTHY JOINTS, SKIN, HAIR AND NAILS*', 'IS ENRICHED WITH CALCIUM THAT HELPS TO KEEP BONES HEALTHY',
+      '*RDA based on ICMR values for healthy 60kg man with moderate activity.', 'Heart Healthy Oil', 'CASHEWS are rich in HEART HEALTHY FATS & PROTEIN',
+      'This healthy Chia pudding may look small', 'Strengthened by the power of millets, healthy seeds', 'For a healthy growing nation',
+      'Help in maintaining healthy red blood cells', 'We know making healthy choices can be difficult! At Storia, we continuously strive to bring you a range of products that make a real difference.']) {
+      expect(flagged([text])).not.toContain('R-HEALTHY-DESCRIPTOR');
+    }
+  });
+  it('still flags "healthy" used as a plain description of the food', () => {
+    expect(flagged(['Tasty & Healthy'])).toContain('R-HEALTHY-DESCRIPTOR');
+    expect(flagged(['EVERYDAY HEALTHY CHOICE'])).toContain('R-HEALTHY-DESCRIPTOR');
+    expect(flagged(['Heart Healthy Snack'])).toContain('R-HEALTHY-DESCRIPTOR');
+  });
+  it('does not read a flavour declaration, a colour note or a footnote as a "natural" claim', () => {
+    for (const text of ['CONTAINS: ADDED FLAVOURS (NATURAL AND NATURAL IDENTICAL FLAVOURING SUBSTANCES)', 'CONTAINS ADDED FLAVOURS (NATURAL)',
+      'PERMITTED NATURAL FOOD COLORS', "Oil separation is natural, it doesn't affect the quality of the product.",
+      '#RDA is calculated on the basis of 2000kcal energy requirements approximate Values: Product being Natural, Nutritional value may vary.']) {
+      expect(flagged([text])).not.toContain('R-RESTRICTED-DESCRIPTORS');
+    }
+    expect(flagged(['100% Natural'])).toContain('R-RESTRICTED-DESCRIPTORS');
+  });
+  it('does not read these as "sugar free"', () => {
+    for (const text of ['REFINED SUGAR-FREE', 'NO SUGAR REQUIRED', 'NO ADDED 0% SUGAR', 'NO SUGAR ADULTERATION*']) {
+      expect(flagged([text])).not.toContain('R-NUTRIENT-CLAIM-THRESHOLDS');
+    }
+  });
+});

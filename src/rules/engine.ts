@@ -109,8 +109,9 @@ function percentMatches(pack: ExtractedPack, aliases: Record<string, string[]>):
   const out: PercentMatch[] = [];
   for (const claim of pack.claims) {
     const parsed = parsePercentClaim(claim.text);
-    // "100% veg" says the food is vegetarian; it is not an amount of an ingredient ("vegetable fat").
-    if (!parsed || /^(pure\s+)?(veg|vegetarian|vegan)$/.test(parsed.subject)) continue;
+    // "100% veg" says the food is vegetarian; it is not an amount of an ingredient ("vegetable fat"). "24% protein" is the
+    // nutrient in the food, not the share of a protein ingredient; "100% whole grain" is the whole grain stamp.
+    if (!parsed || /^((pure\s+)?(veg|vegetarian|vegan)|protein|fib(re|er)|whole\s+grains?)$/.test(parsed.subject)) continue;
     const terms = aliases[parsed.subject] ?? [parsed.subject];
     const match = pack.ingredients.find(
       (ing) => ing.declaredPercent !== null && terms.some((term) => ing.name.toLowerCase().includes(term)),

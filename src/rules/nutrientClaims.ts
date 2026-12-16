@@ -403,7 +403,9 @@ export function nutrientClaimResults(pack: ExtractedPack, rule: Rule, cfg = load
   const state: State = isLiquid(pack) ? 'liquid' : 'solid';
   const per = state === 'liquid' ? '100 ml' : '100 g';
   // A failure on the figures of a food made up before eating is reported, never flagged.
-  const held = PREPARED_BEFORE_EATING[pack.category];
+  // A drink whose figures are printed per 100 g is a powder or concentrate mixed before drinking.
+  const held = PREPARED_BEFORE_EATING[pack.category] ?? (DRINK_CATEGORIES.has(pack.category) && pack.nutrition?.servingUnit === 'g'
+    ? 'These figures are for a powder or concentrate, which is mixed with water before drinking; whether the Schedule I condition applies to it as sold or as prepared needs a legal reading, so it is not flagged.' : undefined);
 
   for (const claim of pack.claims) {
     const text = claim.text;

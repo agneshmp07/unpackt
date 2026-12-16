@@ -45,6 +45,10 @@ describe('evaluatePack', () => {
   it('does not read "100% veg" as an amount of vegetable fat (a real pack)', () => {
     expect(evaluatePack(pack('100% VEG', 'Dark Compound (Sugar, Hydrogenated Vegetable Fat)', 20))).toHaveLength(0);
   });
+  it('does not read "24% protein" or a whole grain stamp as the share of an ingredient (real packs)', () => {
+    expect(evaluatePack(pack('24% PROTEIN', 'Texturised Soya Protein', 21))).toHaveLength(0);
+    expect(evaluatePack(pack('100% WHOLE GRAIN', 'Whole Grains (Instant Oats)', 54.9))).toHaveLength(0);
+  });
   it('stays silent when no percentage is declared', () => {
     expect(evaluatePack(pack('100% Atta', 'Atta (Whole Wheat Flour)', null))).toHaveLength(0);
   });

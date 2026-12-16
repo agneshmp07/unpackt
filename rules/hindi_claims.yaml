@@ -16,7 +16,7 @@ words:
   - { hi: 'घर का बना|घर पर बना|होममेड', en: 'home made' }
   - { hi: 'सेहतमंद|स्वास्थ्यवर्धक|हेल्दी', en: 'healthy' }
   - { hi: 'प्राकृतिक|नैचुरल|नेचुरल|कुदरती', en: 'natural' }
-  - { hi: 'शुद्ध|प्योर', en: 'pure' }
+  - { hi: 'शुद्ध(?!\s+मसाल)|प्योर(?!\s+मसाल)', en: 'pure' }
   # "शुद्ध शाकाहारी" is "pure vegetarian", which the rules report for a person, never flag.
   - { hi: 'शाकाहारी', en: 'vegetarian' }
   - { hi: 'ताज़ा|ताज़े|ताज़ी|ताजा|ताजे|ताजी', en: 'fresh' }
