@@ -317,3 +317,12 @@ describe('real protein powder labels', () => {
     expect(result(pack(['LOW CALORIES SERVING'], { energyKcal: 337 })).flags).toEqual(['LOW CALORIES SERVING']);
   });
 });
+
+describe('a %RDA column on a 2000-calorie basis (a real pack)', () => {
+  const t = { energyKcal: 400, percentRI: { protein: 3 }, percentRIBasis: 'per_100g' as const };
+  it('flags a short protein %RDA, but only reports it when the pack says 2000 kcal or Daily Value', () => {
+    expect(result(pack(['High Protein'], t)).flags).toEqual(['High Protein']);
+    const said = pack(['High Protein', '#RDA is calculated on the basis of 2000kcal energy requirements'], t);
+    expect(result(said).flags).toEqual([]);
+  });
+});

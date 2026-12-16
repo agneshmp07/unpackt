@@ -225,3 +225,14 @@ describe('wordings that are not a description of the food (overnight photo run)'
     }
   });
 });
+
+describe('brand taglines, medicines and ingredient-only wording (held-back categories)', () => {
+  const flagged = (claims: string[], productName: string | null) => evaluateAll(pack(claims, ['Milk solids', 'Sugar'], productName)).flags.map((f) => f.ruleId);
+  it('does not flag a line built on the first word of the product name', () => {
+    expect(flagged(['Amul Rich Amul Pure'], 'Amulya Dairy Whitener')).not.toContain('R-RESTRICTED-DESCRIPTORS');
+    expect(flagged(['100% Pure'], 'Plain Dairy Whitener')).toContain('R-RESTRICTED-DESCRIPTORS');
+  });
+  it('does not flag "pure" in "pure, highest grade tea leaves"', () => {
+    expect(flagged(['Pure, highest grade tea leaves.'], 'Chamomile Blend')).not.toContain('R-RESTRICTED-DESCRIPTORS');
+  });
+});

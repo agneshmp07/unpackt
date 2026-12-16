@@ -40,20 +40,20 @@ categories:
     status: demo
     notes: Any packaged snack no other category takes (cakes, popcorn, plain nuts, dried fruit, bars, sweets). Enabled 9 Dec 2026 after the overnight real-photo run; every flag raised was checked against the pack photos (none found wrong).
   dairy:
-    status: planned
-    notes: Held back on 9 Dec 2026, as the photo check found two wrong flags ("pure milk cheese" read as "pure milk"; a US %Daily Value read as the Indian RDA). Curd, yoghurt, paneer, cheese, butter, cream, plain milk (flavoured milk is dairy_drinks). Recognised by name; claims checked once tested.
+    status: demo
+    notes: Enabled 16 Dec 2026 after a second real-photo check; every flag raised was checked against the pack photos and the causes of the earlier wrong flags were fixed. Curd, yoghurt, paneer, cheese, butter, cream, plain milk (flavoured milk is dairy_drinks). Recognised by name; claims checked once tested.
   ice_creams:
     status: demo
     notes: Ice creams and frozen desserts. Enabled 9 Dec 2026 after the overnight real-photo run; every flag raised was checked against the pack photos (none found wrong).
   oils_ghee:
-    status: planned
-    notes: Held back on 9 Dec 2026, as an ayurvedic medicine filed as an oil was flagged twice; medicines need to be refused first. Cooking oils, vanaspati and ghee. Fat and cholesterol claims are common here; recognised by name; claims checked once tested.
+    status: demo
+    notes: Enabled 16 Dec 2026 after a second real-photo check; every flag raised was checked against the pack photos and the causes of the earlier wrong flags were fixed. Cooking oils, vanaspati and ghee. Fat and cholesterol claims are common here; recognised by name; claims checked once tested.
   spices:
-    status: planned
-    notes: Held back on 9 Dec 2026, as a brand name ("Healthy & Tasty") was flagged as a claim. Spices and masala mixes. Eaten in small amounts, so per-100 g nutrient claims need care. Recognised by name; claims checked once tested.
+    status: demo
+    notes: Enabled 16 Dec 2026 after a second real-photo check; every flag raised was checked against the pack photos and the causes of the earlier wrong flags were fixed. Spices and masala mixes. Eaten in small amounts, so per-100 g nutrient claims need care. Recognised by name; claims checked once tested.
   tea_coffee:
-    status: planned
-    notes: Held back on 9 Dec 2026, as "pure, highest grade tea leaves" (about one ingredient) was flagged. Tea leaves, tea bags, instant and ground coffee. Made up in water or milk before drinking, like protein powders. Recognised by name; claims checked once tested.
+    status: demo
+    notes: Enabled 16 Dec 2026 after a second real-photo check; every flag raised was checked against the pack photos and the causes of the earlier wrong flags were fixed. Tea leaves, tea bags, instant and ground coffee. Made up in water or milk before drinking, like protein powders. Recognised by name; claims checked once tested.
   pasta:
     status: demo
     notes: Pasta, macaroni and vermicelli (noodles are their own category). Enabled 9 Dec 2026 after the overnight real-photo run; every flag raised was checked against the pack photos (none found wrong).

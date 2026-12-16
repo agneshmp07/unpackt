@@ -64,7 +64,9 @@ export function auditPack(pack: ExtractedPack): AuditReport {
   }
 
   // A category the rules are not set up for: no claim is checked, but what the table says is still shown.
-  if (categoryStatus(pack.category) !== 'demo') {
+  // An Ayurvedic medicine filed under a food category (a real oil-category pack, listing an "Excipient"): not a food, so nothing is checked.
+  const medicine = /\bayurved(ic|a)\s+(proprietary\s+)?medicine\b/i.test([productName ?? '', ...claims].join(' ')) || pack.ingredients.some((i) => /\bexcipients?\b/i.test(i.name));
+  if (categoryStatus(pack.category) !== 'demo' || medicine) {
     return {
       status: 'unsupported_category',
       category: pack.category,
@@ -77,7 +79,7 @@ export function auditPack(pack: ExtractedPack): AuditReport {
       nutritionView: per100g === null ? null : buildNutritionView(per100g, servingG, pack.nutrition?.percentRI),
       facts: buildFoodFacts(per100g, { isDrink, ingredients: pack.ingredients, micronutrients: pack.nutrition?.micronutrients ?? [] }),
       micronutrients: null,
-      nutrition: { per100g, issues, note: note ?? 'This category is not enabled for auditing yet.', serving: servingG === null ? null : { size: servingG, unit: pack.nutrition?.servingUnit ?? 'g' } },
+      nutrition: { per100g, issues, note: medicine ? 'This looks like an Ayurvedic medicine, not a food, so no claim is checked.' : (note ?? 'This category is not enabled for auditing yet.'), serving: servingG === null ? null : { size: servingG, unit: pack.nutrition?.servingUnit ?? 'g' } },
     };
   }
 

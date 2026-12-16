@@ -64,7 +64,10 @@ export function insNumbers(name: string): number[] {
 function isBrand(pack: ExtractedPack, claim: Claim, brandNote: string): boolean {
   const name = (pack.productName ?? '').toLowerCase().trim();
   const t = claim.text.toLowerCase().trim();
-  return claim.brand === true || re(brandNote).test(claim.text) || (name !== '' && (name.includes(t) || t.includes(name)));
+  // The brand is usually the first word of the name ("Amulya ..."): a line built on it is a tagline.
+  const first = name.split(/\s+/)[0] ?? '';
+  const onBrand = first.length >= 4 && !/^(pure|natural|fresh|healthy|organic|real|original|premium|special|super|ultra|royal|golden|classic)/.test(first) && t.includes(first.slice(0, 4));
+  return claim.brand === true || onBrand || re(brandNote).test(claim.text) || (name !== '' && (name.includes(t) || t.includes(name)));
 }
 
 /* ---------- R-NO-ADDED-SALT: regulation 6(2) ---------- */

@@ -183,6 +183,10 @@ function rdaReading(pack: ExtractedPack, percent: number | null | undefined, bas
     return { ok: false, reason: `the pack does not print ${what} as a % of the RDA, and Schedule I sets this claim as a share of the RDA (we hold no RDA values of our own)` };
   }
   if (!basis) return { ok: false, reason: `the pack does not make clear whether its %RDA for ${what} is per 100 g/ml or per serving` };
+  // A 2000-calorie or "Daily Value" note means the column may be a US Daily Value, not the Indian RDA (a real pack).
+  if (pack.claims.some((c) => /\b2,?000\s*(k?cal|calories)\b|\bdaily\s+values?\b/i.test(c.text))) {
+    return { ok: false, reason: `the pack's %RDA column is on a 2000-calorie or Daily Value basis, which may not be the Indian RDA that Schedule I uses` };
+  }
   return per100(percent, basis, pack.nutrition?.servingSizeG);
 }
 
