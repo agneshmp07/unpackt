@@ -1,6 +1,6 @@
 // A pack that calls itself a fruit drink must contain the fruit juice the standard requires (FSSAI 2.3.10 / 2.3.30).
 import type { ExtractedPack } from '../schema.js';
-import { CONCENTRATE, percentVerdict, type Rule } from './engine.js';
+import { CONCENTRATE, percentVerdict, roundingMargin, type Rule } from './engine.js';
 import type { Results } from './nutrientClaims.js';
 
 // The pack's own name for itself: "fruit drink", "ready to serve", or a fruit then "drink" ("Mango Drink").
@@ -46,7 +46,7 @@ export function fruitDrinkResults(pack: ExtractedPack, rule: Rule): Results {
   // 2.3.10(2)(ii) and 2.3.30(2)(ii): not less than 5% for lime or lemon, 10% for other fruit.
   const minimum = lime ? 5 : 10;
   const listed = fruit.map((i) => `"${i.name}" ${i.declaredPercent}%`).join(', ');
-  const verdict = percentVerdict(total, minimum);
+  const verdict = percentVerdict(total, minimum, fruit.reduce((s, i) => s + roundingMargin(i.declaredPercent!), 0));
   if (verdict === 'supported') {
     out.passed.push({ ruleId: rule.id, claimText: named, evidence: `Fruit content ${total}% (${listed}), at least the ${minimum}% a ${lime ? 'lime or lemon ' : ''}fruit drink needs.` });
   } else if (verdict === 'within_rounding') {

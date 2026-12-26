@@ -89,9 +89,9 @@ export const CONCENTRATE = /concentrat|\bconc\b/i;
  * contradicted: the whole rounding range is below the claim.
  * within_rounding: below the claim, but the rounding range reaches it, so nothing can be said.
  */
-export function percentVerdict(declared: number, claimed: number): PercentVerdict {
+export function percentVerdict(declared: number, claimed: number, margin = roundingMargin(declared)): PercentVerdict {
   if (declared >= claimed) return 'supported';
-  if (declared + roundingMargin(declared) < claimed) return 'contradicted';
+  if (declared + margin < claimed) return 'contradicted';
   return 'within_rounding';
 }
 
@@ -126,7 +126,7 @@ function percentMatches(pack: ExtractedPack, aliases: Record<string, string[]>):
       subject: parsed.subject,
       ingredientName: best?.name ?? matches.map((i) => i.name).join(' + '),
       declared: best?.declaredPercent ?? declared,
-      verdict: matches.some((i) => CONCENTRATE.test(i.name)) ? 'concentrate' : percentVerdict(declared, parsed.percent),
+      verdict: matches.some((i) => CONCENTRATE.test(i.name)) ? 'concentrate' : percentVerdict(declared, parsed.percent, matches.reduce((s, i) => s + roundingMargin(i.declaredPercent!), 0)),
     });
   }
   return out;

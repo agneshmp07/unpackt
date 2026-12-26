@@ -260,6 +260,7 @@ describe('percentage claims count every matching ingredient', () => {
     expect(pct('70% Cocoa', [['Cocoa mass', 50], ['Cocoa butter', 20]])).toBe(0);
     expect(pct('60% Oats', [['Oats fibre', 2], ['Rolled oats', 60]])).toBe(0);
     expect(pct('70% Cocoa', [['Cocoa mass', 30], ['Cocoa butter', 20]])).toBe(1);
+    expect(pct('100% Milk', [['Milk solids', 8.5], ['Milk', 91]])).toBe(0); // 99.5%, but each figure is rounded
     expect(pct('20% Extra', [['Extra virgin olive oil', 5]])).toBe(0);
   });
 });
