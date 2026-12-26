@@ -1,6 +1,6 @@
 // Loads the packs read in the overnight photo run into the Supabase table shopper_reads (one row per barcode), so
-// a later check of the same barcode is served from the database with no photo read. Dry run unless --go.
-//   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx eval/real/upload-reads.ts --go
+// a later check of the same barcode is served from the database with no photo read. Dry run unless --go. Keys come from .env.
+//   npx tsx eval/real/upload-reads.ts --go
 // Run it again after any rule change: rows that no longer qualify are taken out of the table.
 import fs from 'node:fs';
 import { auditPack } from '../../src/audit';
@@ -9,6 +9,7 @@ import { ExtractedPack } from '../../src/schema';
 import { storeFromEnv, storeKey, validBarcode } from '../../src/shopperReads';
 import { redact } from './redact';
 
+try { process.loadEnvFile(); } catch { /* keys from the shell */ }
 const read = (f: string) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {});
 const all: Record<string, any> = { ...read('eval/real/photo-results.json'), ...read('eval/real/photo-results.only.json') };
 const review: Record<string, string> = read('eval/real/photo-review.json');
