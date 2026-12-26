@@ -62,4 +62,13 @@ describe('shopper reads', () => {
     await createSearchHandler({ fetcher })({ method: 'GET', url: '/api/search?code=4006381333931', headers: {}, socket: {} } as any, none.res);
     expect(none.out.status).toBe(404); // no store configured: nothing to fall back to
   });
+
+  it('serves a saved read without asking Open Food Facts at all', async () => {
+    const urls: string[] = [];
+    const fetcher = (async (url: string) => { urls.push(url); return new Response(JSON.stringify([{ pack: savedPack }]), { status: 200 }); }) as any;
+    const { out, res } = fakeRes();
+    await createSearchHandler({ fetcher, store: { url: 'https://x.supabase.co', key: 'k', fetcher } })({ method: 'GET', url: '/api/search?code=4006381333931', headers: {}, socket: {} } as any, res);
+    expect(out.body.source).toBe('shopper');
+    expect(urls.every((u) => u.includes('supabase'))).toBe(true);
+  });
 });

@@ -132,13 +132,12 @@ export function createSearchHandler(opts: { perHour?: number; fetcher?: typeof f
       if (!q && !/^\d{6,14}$/.test(code)) return send(res, 400, { status: 'invalid', reason: 'Type a product name, or give a barcode of 6 to 14 digits.' });
       if (allow && !allow(clientKey(req))) return send(res, 429, { status: 'limited', reason: 'Too many searches this hour. Please try again later.' });
       if (code) {
-        const found = await productPack(code, opts.fetcher);
-        const usable = found && (found.pack.nutrition || found.pack.ingredients.length > 0);
-        // Open Food Facts first; a shopper's saved read fills in when it has no usable record.
-        if (!usable && opts.store) {
+        // A saved photo read comes first: it is more exact than a volunteer's typed record and costs no photo read.
+        if (opts.store) {
           const pack = await findRead(opts.store, code).catch((err) => (console.error('Lookup of saved reads failed:', err), null));
           if (pack) return send(res, 200, { status: 'done', pack, image: null, source: 'shopper' });
         }
+        const found = await productPack(code, opts.fetcher);
         return found ? send(res, 200, { status: 'done', ...found, source: 'off' }) : send(res, 404, { status: 'not_found', reason: 'Open Food Facts has no product with that barcode.' });
       }
       return send(res, 200, { status: 'done', hits: await searchProducts(q, opts.fetcher) });
