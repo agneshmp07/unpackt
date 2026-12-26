@@ -177,6 +177,7 @@ export const geminiSender: Sender = async (image) => {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     },
   );
+  if (res.status === 429) throw new Error('Photo reading has reached its limit for now. You can still search the product by name or barcode.');
   if (!res.ok) throw new Error(`The Gemini API returned HTTP ${res.status}.`);
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
