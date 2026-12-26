@@ -37,7 +37,7 @@ Rules:
 - percentRI holds only the printed "% RI", "% reference intake" or "% RDA" figures, as plain numbers. Use null for any that are not printed.
 - percentRIBasis (for percentRI, and for each micronutrient) says which column those % figures are printed in: "per_100g" for a per 100 g or per 100 ml column, "per_serving" for a per serving or per pack column. Use null if the pack does not make it clear. Never guess.
 - transFatG and cholesterolMg are the trans fat (g) and cholesterol (mg) rows, if printed; otherwise null.
-- upperLimits lists the keys above (for example "transFatG") whose figure is printed as a limit, not an amount: "<", "less than", "not more than", "NMT", "max" or "below". Give the number itself in its own key. Use [] when there are none.
+- upperLimits lists the keys above (for example "transFatG") whose figure is printed as a limit, not an amount: "<", "less than", "not more than", "NMT", "max" or "below", beside the figure, in the row's name or in a footnote. Give the number itself in its own key. Use [] when there are none.
 - servingSizeG is the serving size printed on the pack ("1 pack (180 ml)" gives 180). Set servingUnit to "ml" when the printed unit is ml, otherwise "g". Use null if no serving size is printed.
 - micronutrients lists only vitamins and minerals printed in the table (for example Calcium 120 mg), on the same basis as the table. Use null if none are printed.
 - Use null for anything you cannot read clearly. Do not guess numbers.
