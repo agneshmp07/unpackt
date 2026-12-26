@@ -25,6 +25,7 @@ function reject(code: string, r: any): string | null {
   const pack = parsed.data;
   if (!pack.nutrition && pack.ingredients.length === 0) return 'no table and no ingredients';
   if (categoryStatus(pack.category) !== 'demo') return 'category not checked';
+  if (Object.values(r.photoDates ?? {}).length === 0) return 'no photo date';
   const flags = auditPack(pack).flags;
   if (flags.length === 0) return null;
   // A stored read skips the live small-photo and second-read checks, so a flag must have passed them, and a photo review.
@@ -48,7 +49,7 @@ for (const [code, r] of Object.entries(all)) {
   }
   if (auditPack(r.pack).flags.length) flagged++;
   // The date shown to shoppers is the oldest photo's: the pack may have changed since.
-  rows.push({ code: storeKey(code), pack: r.pack, updated_at: new Date(Object.values<string>(r.photoDates ?? {}).sort()[0] ?? 0).toISOString() });
+  rows.push({ code: storeKey(code), pack: r.pack, updated_at: new Date(Object.values<string>(r.photoDates).sort()[0]!).toISOString() });
 }
 const kept = new Set(rows.map((r) => r.code));
 const remove = dropped.filter((c) => !kept.has(c));

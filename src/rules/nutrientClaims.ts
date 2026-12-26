@@ -79,6 +79,10 @@ export interface NutrientClaimsConfig {
 export const loadNutrientClaims = (): NutrientClaimsConfig => loadYaml<NutrientClaimsConfig>('rules/nutrient_claims.yaml');
 
 const DRINK_CATEGORIES = new Set(['dairy_drinks', 'juices', 'soft_drinks']);
+const SUPPLEMENT = /\b(health\s+supplement|nutraceutical|food\s+for\s+special\s+(dietary|medical))/i;
+/** Butter, margarine and the like are fats wherever they are filed; peanut butter is not. */
+const FAT_NAME = /\b(butter|margarine|ghee|vanaspati|fat\s+spread|table\s+spread)\b/i;
+const NUT_NAME = /\b(peanut|nut|almond|cashew|cocoa|chocolate|hazelnut|pista\w*)\b/i;
 const POWDER_NAME = /\b(powder|pre-?mix|instant|sachets?|granules|concentrate|syrup|squash)\b/i;
 const MIX_NAME = /\b(instant|pre-?mix|(cakes?|pancakes?|waffles?|ice\s*creams?|dosa|idli|dhokla|upma|gulab\s+jamun|soup|dessert|kheer|poha|batter)\s+(\w+\s+)?mix)\b/i;
 const MILK_NAME = /\b(toned|skimmed|slim|cow|buffalo|full\s+cream|standardi[sz]ed|uht)\s+milk\b/i;
@@ -95,18 +99,25 @@ export function isLiquid(pack: ExtractedPack): boolean {
   if (pack.nutrition?.servingUnit === 'ml' || pack.category === 'dairy_drinks' || pack.category === 'juices') return true;
   const name = pack.productName ?? '';
   if (pack.nutrition?.servingUnit === 'g' || POWDER_NAME.test(name)) return false;
-  return pack.category === 'soft_drinks' || (pack.category === 'dairy' && MILK_NAME.test(name));
+  return pack.category === 'soft_drinks' || (pack.category === 'dairy' && MILK_NAME.test(name) && !/\b(paneer|curd|dahi|yogh?urt|cheese|khoa|mawa|cream|butter|ghee|whitener|condensed)\b/i.test(name));
 }
+
+const AS_SOLD = 'These figures are for the product as sold, which is made up with water or milk before use; whether the Schedule I condition applies to it as sold or as prepared needs a legal reading, so it is not flagged.';
+const NATURALLY = 'Regulation 9(1) separately allows "naturally" low, high or free claims for a food that is so by its nature. Whether that covers this food needs a person to decide, so it is not flagged.';
 
 /** Why a failure on this food's figures is reported, not flagged: they describe a food that is made up before eating. */
 function preparedNote(pack: ExtractedPack): string | undefined {
   const serving = pack.nutrition?.servingSizeG;
+  // Schedule I, Note 1: claims on health supplements fall under the 2016 regulations.
+  if ([pack.productName ?? '', ...pack.claims.map((c) => c.text)].some((t) => SUPPLEMENT.test(t) && !/\bnot\b/i.test(t))) {
+    return 'The pack calls itself a health supplement or special food. Schedule I, Note 1 leaves nutrient claims on those to the 2016 Health Supplements regulations, which are not checked here, so it is not flagged.';
+  }
   // A drink whose small serving is printed in grams is a powder or concentrate. A 200 g serving is the drink itself.
   if (DRINK_CATEGORIES.has(pack.category) && pack.nutrition?.servingUnit === 'g' && (serving == null || serving <= 60)) {
     return 'These figures are for a powder or concentrate, which is mixed with water before drinking; whether the Schedule I condition applies to it as sold or as prepared needs a legal reading, so it is not flagged.';
   }
   if (pack.category === 'tea_coffee' || MIX_NAME.test(pack.productName ?? '')) {
-    return 'These figures are for the product as sold, which is made up with water or milk before use; whether the Schedule I condition applies to it as sold or as prepared needs a legal reading, so it is not flagged.';
+    return AS_SOLD;
   }
   return PREPARED_BEFORE_EATING[pack.category];
 }
@@ -181,7 +192,7 @@ const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items
 
 /* ---------- reading the pack's figures ---------- */
 
-type Reading = { ok: true; value: number; margin: number } | { ok: false; reason: string };
+type Reading = { ok: true; value: number; margin: number; ceiling?: boolean } | { ok: false; reason: string };
 
 /**
  * A printed figure on a per-100 basis, with its rounding margin. A per-serving figure is scaled by
@@ -199,8 +210,11 @@ function reading(pack: ExtractedPack, field: NutrientField): Reading {
   if (!table) return { ok: false, reason: 'no nutrition table was read' };
   const raw = table[field];
   if (raw == null) return { ok: false, reason: `the table does not print ${NAMES[field]}` };
-  return per100(raw, table.basis, table.servingSizeG);
+  const r = per100(raw, table.basis, table.servingSizeG);
+  return r.ok && table.upperLimits?.includes(field) ? { ...r, ceiling: true } : r;
 }
+
+const CEILING = 'printed as "less than" or "not more than", so the real amount may be lower';
 
 /** The same printed figure for one serving. */
 function perServing(raw: number, basis: Basis, servingSize: number | null | undefined): Reading {
@@ -218,7 +232,7 @@ function rdaReading(pack: ExtractedPack, percent: number | null | undefined, bas
   if (!basis) return { ok: false, reason: `the pack does not make clear whether its %RDA for ${what} is per 100 g/ml or per serving` };
   // A 2000-calorie or "Daily Value" note may mean a US Daily Value, not the Indian RDA (a real pack). Indian packs must also
   // print their %RDA on a 2000 kcal basis (Labelling and Display Regulations), so a note that names the RDA is the Indian one.
-  if (pack.claims.some((c) => /\b2,?000\s*(k?cal|calories)\b|\bdaily\s+values?\b/i.test(c.text) && !/\bR\.?D\.?A\b|recommended\s+dietary|\bICMR\b/i.test(c.text))) {
+  if (pack.claims.some((c) => /\bdaily\s+values?\b/i.test(c.text) || (/\b2,?000\s*(k?cal|calories)\b/i.test(c.text) && !/\bR\.?D\.?A\b|recommended\s+dietary|\bICMR\b/i.test(c.text)))) {
     return { ok: false, reason: `the pack's %RDA column is on a 2000-calorie or Daily Value basis, which may not be the Indian RDA that Schedule I uses` };
   }
   return scale(percent, basis, pack.nutrition?.servingSizeG);
@@ -239,6 +253,7 @@ function maxVerdict(r: Reading, limit: number, unit: string, name: string, per: 
   if (!r.ok) return { state: 'unknown', shown: r.reason, need };
   const shown = `${fmt(r.value)} ${unit} of ${name} per ${per}`;
   const over = (x: number) => (strict ? x >= limit : x > limit);
+  if (r.ceiling && over(r.value)) return { state: 'unknown', shown: `${shown}, ${CEILING}`, need };
   if (over(r.value - r.margin)) return { state: 'fail', shown, need };
   if (over(r.value)) return { state: 'near', shown, need };
   return { state: 'pass', shown, need };
@@ -257,6 +272,7 @@ function minVerdict(r: Reading, e: Reading, serving: Reading, base: number | und
   const show = (ts: typeof known) => ts.map((t, i) => `${amount(fmt(t.value), unit)}${i ? '' : ` of ${name}`} ${t.basis}`).join(', ');
   if (!known.length) return { state: 'unknown', shown: missing[0]!, need };
   const met = known.find((t) => t.value >= t.limit);
+  if (met && r.ok && r.ceiling) return { state: 'unknown', shown: `${show([met])}, ${CEILING}`, need };
   if (met) return { state: 'pass', shown: show([met]), need };
   const near = known.find((t) => t.value + t.margin >= t.limit);
   if (near) return { state: 'near', shown: show([near]), need };
@@ -273,6 +289,7 @@ function energyVerdict(pack: ExtractedPack, ep: NonNullable<ClaimDef['energyPerc
   const point = e.value > 0 ? ((n.value * ep.kcalPerGram) / e.value) * 100 : Infinity;
   const lowest = (((n.value - n.margin) * ep.kcalPerGram) / (e.value + e.margin)) * 100;
   const shown = `${NAMES[ep.nutrient]} gives about ${Math.round(point)}% of the energy`;
+  if (n.ceiling && point > ep.percent) return { state: 'unknown', shown: `${shown}, with the ${NAMES[ep.nutrient]} ${CEILING}`, need };
   if (lowest > ep.percent) return { state: 'fail', shown, need };
   if (point > ep.percent) return { state: 'near', shown, need };
   return { state: 'pass', shown, need };
@@ -281,8 +298,14 @@ function energyVerdict(pack: ExtractedPack, ep: NonNullable<ClaimDef['energyPerc
 function defVerdicts(pack: ExtractedPack, def: ClaimDef, state: State, per: string): Verdict[] | null {
   const out: Verdict[] = [];
   const unit = def.unit;
-  const own = def.categoryMax?.[pack.category];
-  if (own !== undefined) return [maxVerdict(reading(pack, def.nutrient), own, unit, NAMES[def.nutrient], per)];
+  const name = pack.productName ?? '';
+  const own = def.categoryMax?.[['dairy', 'spreads'].includes(pack.category) && FAT_NAME.test(name) && !NUT_NAME.test(name) ? 'oils_ghee' : pack.category];
+  if (own !== undefined) {
+    const r = reading(pack, def.nutrient);
+    const v = maxVerdict(r, own, unit, NAMES[def.nutrient], per);
+    // The Schedule says "1 g", not "less than" or "up to" 1 g.
+    return [r.ok && r.value === own ? { ...v, state: 'unknown', shown: `${v.shown}, exactly the limit, and Schedule I does not say whether the limit itself is allowed` } : v];
+  }
   if (def.max) {
     const limit = def.max[state];
     if (limit === undefined) return null; // the Schedule sets no condition for this state
@@ -445,13 +468,15 @@ export function nutrientClaimResults(pack: ExtractedPack, rule: Rule, cfg = load
   const state: State = isLiquid(pack) ? 'liquid' : 'solid';
   const per = state === 'liquid' ? '100 ml' : '100 g';
   // A failure on the figures of a food made up before eating is reported, never flagged.
-  const held = preparedNote(pack);
+  const prepared = preparedNote(pack);
 
   for (const claim of pack.claims) {
     const text = claim.text;
+    const held = prepared ?? (/\bnatural(?:ly)?\b/i.test(text) ? NATURALLY : /\bmix$/i.test(text.trim()) ? AS_SOLD : undefined);
     // A US-style disclaimer ("Not a significant source of dietary fiber") is not a claim to be a source.
     // Nor is "Not gluten free" or "Not suitable for a lactose-free diet".
-    const said = text.replace(/\bnot\s+(?:a\s+significant\s+source\s+of\b|suitable\b)[^.;]*/gi, '').replace(/\bnot\s+\w+[\s-]free\b/gi, '');
+    // Nor a figure of speech ("zero sugar crash") or the milk it is made with ("made with low fat milk").
+    const said = text.replace(/\b(?:zero|no)\s+sugar\s+(?:crash|rush|spikes?)\b|\bmade\s+(?:with|from)\s+(?:low|zero)[\s-]fat\s+(?:milk|curd|yogh?urt|cocoa)\b/gi, '').replace(/\bnot\s+(?:a\s+significant\s+source\s+of\b|suitable\b)[^.;]*/gi, '').replace(/\bnot\s+\w+[\s-]free\b/gi, '');
     for (const def of cfg.claims) {
       const strong = matchesAny(def.patterns, said);
       if (strong && def.standardNames && re(def.standardNames).test(said)) {
@@ -537,17 +562,22 @@ export function comparativeResults(pack: ExtractedPack, rule: Rule, cfg = loadNu
     const nutrient = m[0];
     const micro = /calcium|iron|zinc|vitamin|mineral/i.test(nutrient);
     const sodium = /salt|sodium/i.test(nutrient);
+    const cholesterol = /cholesterol/i.test(nutrient); // not clearly "energy or a macronutrient"
+    if (/\bcalories\s+burn(?:ed|t)\b/i.test(text)) continue;
     const stated = re(`(\\d+(?:\\.\\d+)?)\\s*%\\s*(?:${k.words})`).exec(text) ?? /\bby\s+(?:up\s*to\s+)?(\d+(?:\.\d+)?)\s*%/i.exec(text);
     const pct = stated ? Number(stated[1]) : null;
 
     // 5(4)(c): sodium or salt needs 25%, or 10% when the food is itself salt.
-    const isSalt = /\bsalt\b|\bnamak\b/i.test(pack.productName ?? '') || /\bsalt\b/i.test(pack.ingredients[0]?.name ?? '');
-    const least = sodium ? (isSalt ? k.saltMinPercent : k.sodiumMinPercent) : k.macroMinPercent;
-    if (pct !== null && !micro && pct < least) {
+    const isSalt = /\bsalt\b/i.test(pack.ingredients[0]?.name ?? '');
+    // Salt sold as such may use 10%. Between 10% and 25% it is flagged only when the pack is clearly not salt.
+    const first = pack.ingredients[0]?.name ?? '';
+    const mayBeSalt = isSalt || !first || pack.category === 'spices' || pack.category === 'other' || /sodium|potassium|salt/i.test(first);
+    const least = sodium ? (mayBeSalt ? k.saltMinPercent : k.sodiumMinPercent) : k.macroMinPercent;
+    if (pct !== null && !micro && !cholesterol && pct < least) {
       c.flag(text, `Claim "${text}" states a ${pct}% difference. Regulation 5(4)(${sodium ? 'c' : 'a'}) allows a comparative claim about ${sodium ? 'sodium or salt' : 'energy or a nutrient'} only when the difference is at least ${least}%.`, 'claim wording');
       continue;
     }
-    const minimum = micro ? `${k.microRDAPercent}% of the RDA per 100 g or 100 ml` : `${least}%`;
+    const minimum = micro ? `${k.microRDAPercent}% of the RDA per 100 g or 100 ml` : `${sodium ? '25% (10% for salt sold as such)' : `${least}%`}`;
     c.unsettled(
       text,
       `"${text}" compares this food with another. Regulation 5(4) needs a difference of at least ${minimum}, and 5(5) needs the compared food and the size of the difference printed next to the claim. ${
@@ -593,7 +623,7 @@ export function noAddedSugarResults(pack: ExtractedPack, rule: Rule, cfg = loadN
     const substitutes = namesWith(src, def.sugarSubstituteIngredients).filter((i) => !sugars.includes(i) && !containing.includes(i));
     if (substitutes.length) reasons.push(`${where} ${list(substitutes.map((i) => i.name))}, which contain sugars that stand in for added sugar`);
     const added = reading(pack, 'addedSugarsG');
-    if (added.ok && added.value - added.margin > 0) {
+    if (added.ok && !added.ceiling && added.value - added.margin > 0) {
       reasons.push(`the nutrition table declares ${fmt(added.value)} g of added sugars per ${per}`);
       if (reasons.length === 1) against = 'nutrition table';
     }
@@ -601,7 +631,7 @@ export function noAddedSugarResults(pack: ExtractedPack, rule: Rule, cfg = loadN
     if (reasons.length) {
       c.flag(
         claim.text,
-        `Claim "${claim.text}" but ${reasons.join(', and ')}. Regulation 6(1) allows this claim only when no sugars, no ingredients containing sugars, and nothing used in place of sugar have been added.`,
+        `Claim "${claim.text}" but ${reasons.join(', and ')}. Regulation 6(1) allows this claim only when no sugars, no ingredients containing sugars, and no ingredient containing sugars used in place of added sugar have been added.`,
         against,
       );
       continue;

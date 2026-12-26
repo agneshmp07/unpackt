@@ -75,7 +75,7 @@ export function roundingMargin(value: number): number {
   return 0.5 * 10 ** -decimals;
 }
 
-export type PercentVerdict = 'supported' | 'contradicted' | 'within_rounding' | 'concentrate';
+export type PercentVerdict = 'supported' | 'contradicted' | 'within_rounding' | 'concentrate' | 'incomplete';
 
 /**
  * A declared percentage of a concentrate measures the concentrate, not the drink once water is
@@ -114,11 +114,14 @@ function percentMatches(pack: ExtractedPack, aliases: Record<string, string[]>):
     if (!parsed || /^((pure\s+)?(veg|vegetarian|vegan)|protein|fib(re|er)|whole\s+grains?)$|^(extra|more|less|off|free)\b/.test(parsed.subject)) continue;
     const terms = aliases[parsed.subject] ?? [parsed.subject];
     // All matching ingredients count: "70% Cocoa" is cocoa mass 50% plus cocoa butter 20%.
-    const matches = pack.ingredients.filter(
-      (ing) => ing.declaredPercent !== null && terms.some((term) => ing.name.toLowerCase().includes(term)),
-    );
+    const named = pack.ingredients.filter((ing) => terms.some((term) => ing.name.toLowerCase().includes(term)));
+    const matches = named.filter((ing) => ing.declaredPercent !== null);
     if (!matches.length) continue;
     const declared = Math.round(matches.reduce((s, i) => s + i.declaredPercent!, 0) * 1000) / 1000;
+    const sum = percentVerdict(declared, parsed.percent, matches.reduce((s, i) => s + roundingMargin(i.declaredPercent!), 0));
+    // The list runs from most to least, so an ingredient without a figure is no bigger than any figure before it.
+    const unstated = named.filter((i) => i.declaredPercent === null)
+      .reduce((s, i) => s + Math.min(100, ...pack.ingredients.flatMap((p) => (p.order < i.order && p.declaredPercent !== null ? [p.declaredPercent] : []))), 0);
     const best = matches.find((i) => i.declaredPercent! >= parsed.percent);
     out.push({
       claimText: claim.text,
@@ -126,7 +129,8 @@ function percentMatches(pack: ExtractedPack, aliases: Record<string, string[]>):
       subject: parsed.subject,
       ingredientName: best?.name ?? matches.map((i) => i.name).join(' + '),
       declared: best?.declaredPercent ?? declared,
-      verdict: matches.some((i) => CONCENTRATE.test(i.name)) ? 'concentrate' : percentVerdict(declared, parsed.percent, matches.reduce((s, i) => s + roundingMargin(i.declaredPercent!), 0)),
+      verdict: matches.some((i) => CONCENTRATE.test(i.name)) ? 'concentrate'
+        : (!best && sum === 'supported') || (sum === 'contradicted' && declared + unstated >= parsed.percent) ? 'incomplete' : sum,
     });
   }
   return out;
@@ -192,6 +196,12 @@ function percentResults(pack: ExtractedPack, rule: Rule, aliases: Record<string,
         ruleId: rule.id,
         claimText: m.claimText,
         evidence: `Front claim "${m.claimText}" and the declared ${m.declared}% for "${m.ingredientName}" are within rounding of each other, so the pack's figures neither support nor contradict the claim.`,
+      });
+    } else if (m.verdict === 'incomplete') {
+      out.notSettled.push({
+        ruleId: rule.id,
+        claimText: m.claimText,
+        evidence: `"${m.claimText}": the ingredient list declares "${m.ingredientName}" at ${m.declared}%. More than one ingredient could count towards the claim, and the label does not show which do or how much of each, so it is not settled.`,
       });
     } else if (m.verdict === 'concentrate') {
       out.notSettled.push({

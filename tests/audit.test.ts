@@ -226,4 +226,18 @@ describe('runPipeline', () => {
     expect(result.status).toBe('done');
     expect(logged).toBe(1);
   });
+
+  it('holds a flag when the photos name two products that share only a food word', async () => {
+    const read = (productName: string, claims: string[], declared: number | null) => JSON.stringify({
+      productName, category: 'dairy_drinks', claims: claims.map((text) => ({ text, location: 'front' })),
+      ingredients: declared === null ? [] : [{ name: 'Toned Milk', declaredPercent: declared, order: 0 }], nutrition: null, ocrConfidence: 0.95,
+    });
+    const run = (second: string) => runPipeline(
+      { images: ['a', 'b'].map((x) => ({ data: Buffer.from(x), mediaType: 'image/png' })) },
+      { send: async (image) => (Buffer.from(image.data, 'base64').toString() === 'a' ? read('Amul Milk', ['100% Milk'], null) : read(second, [], 41)), log: () => {} },
+    );
+    const flags = async (second: string) => { const r = await run(second); return r.status === 'done' ? r.report.flags.length : r; };
+    expect(await flags('Amul Taaza Milk')).toBe(1);
+    expect(await flags('Mother Dairy Milk')).toBe(0);
+  });
 });

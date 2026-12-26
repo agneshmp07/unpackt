@@ -62,7 +62,7 @@ const live = defaultSender();
 // Earlier runs read photos with the prompts saved in run-prompt*.txt. A later prompt change that only adds a field or a
 // category replays those reads, so the rules can be retested without paying to read thousands of packs again.
 // shortcut: replayed reads lack the new field or category; delete the files to read everything with the current prompt.
-const OLD_PROMPTS = ['./run-prompt.txt', './run-prompt-2.txt'].map((f) => new URL(f, DIR)).filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8'));
+const OLD_PROMPTS = ['./run-prompt.txt', './run-prompt-2.txt', './run-prompt-3.txt'].map((f) => new URL(f, DIR)).filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8'));
 const cachedKey = (b64: string, prompt?: string) => {
   const key = hash(b64, prompt);
   if (cache[key] !== undefined || prompt) return key;

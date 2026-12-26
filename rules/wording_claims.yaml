@@ -83,9 +83,9 @@ healthy:
   # Also the family, the farm or the future ("Healthy cows in stress-free environment", "healthy soil of our farms",
   # "Switch to a healthy life", all real packs).
   # Also "healthy" describing people ("RDA ... for Healthy Indian Adults", printed under a real protein powder's table).
-  lifestylePattern: '\b(live|living|stay|staying|be|keep|feel|eat|eating|think|drink|buy|choose|cook|go)\s+healthy\b|\bhealthy\s+dose\s+of\b|\bhealthy\s+is\s+(happy|happiness|wealth|good)\b|\bhealthy\s+(indian\s+)?(adults?|individuals?|people|persons?|children|kids|men|women|famil(y|ies)|you|life|lives|tomorrow|future|cows?|animals?|soil|farms?)\b|\bhealthy\s+conscious\b|\bhealthy\s+कल|\bhealthy\s+(\d+\s*kg|seeds?|dried\s+fruits?|chia|choices|recipes?|years?|nation|growing)\b|\bhealthy\s+(immunity|cholesterol|(poly|mono)?-?(un)?(saturated\s+)?fat(s|ty\s+acids?)?|ageing|aging|memory|gums|thyroid|blood\s+pressure|lipids?)\b'
+  lifestylePattern: '\b(live|living|stay|staying|be|keep|feel|eat|eating|think|drink|buy|choose|cook|go|get|getting)\s+healthy\b|\b(the|a)\s+healthy\s+(way|start)\b|\bheart[\s-]?healthy\b(?!\s+(snacks?|foods?)\b)|\bnot\s+(an?\s+)?healthy\b|\bhealthy\s+(body|mind|mothers?|moms?|bab(y|ies)|nuts|and\s+happy\s+(life\w*|you|famil(y|ies)))\b|\bhealthy\s+dose\s+of\b|\bhealthy\s+is\s+(happy|happiness|wealth|good)\b|\bhealthy\s+(indian\s+)?(adults?|individuals?|people|persons?|children|kids|men|women|famil(y|ies)|you|life|lives|tomorrow|future|cows?|animals?|soil|farms?)\b|\bhealthy\s+conscious\b|\bhealthy\s+कल|\bhealthy\s+(\d+\s*kg|seeds?|dried\s+fruits?|chia|choices|recipes?|years?|nation|growing)\b|\bhealthy\s+(immunity|cholesterol|(poly|mono)?-?(un)?(saturated\s+)?fat(s|ty\s+acids?)?|ageing|aging|memory|gums|thyroid|blood\s+pressure|lipids?)\b'
   # Said straight of a food: a flag even when the line also has an excused phrase ("eat healthy biscuits").
-  foodPattern: '\bhealthy\s+((and|&|\w+)\s+){0,2}?(biscuits?|cookies?|crackers?|chips|namkeens?|noodles|juices?|chocolates?)\b'
+  foodPattern: '(?<!\b(not|not\s+an?|stay|live|be|keep|feel|get)\s)\bhealthy\s+((and|&)\s+\w+\s+|(?!(and|kids?|children|people|famil(y|ies)|adults?|men|women|you|lifestyle|nuts|seeds)\b)\w+\s+)?(biscuits?|cookies?|crackers?|chips|namkeens?|noodles|juices?|chocolates?)\b'
   # Not a description of the food: "healthy" about an ingredient or a person, or a booklet or a recipe, or "for a
   # healthy growing nation", "30 healthy years" (a brand's own tagline), all real packs.
   # A passage longer than this is a brand story or a recipe, not a claim: reported, never flagged.
@@ -127,13 +127,15 @@ scheduleV:
 
 # Regulation 10(1) and 10(2): prohibited claims.
 prohibited:
-  diseaseVerbs: '\b(cures?|curing|treats?(?!\s+for\b)|treatment\s+(of|for)|heals?|remed(y|ies)\s+for|prevents?|prevention\s+of|relieves?|alleviates?|fights?|controls?|manages?|protects?\s+against|relief\s+from)\b'
+  diseaseVerbs: '\b(cures?|curing|treats?(?!\s+for\b)|treatment\s+(of|for)|heals?|remed(y|ies)\s+for|prevents?|prevention\s+of|relieves?|alleviates?|fights?|(controls?|manages?)(?![\w\s,-]{0,15}\b(infections?|cough|flu|fever))|protects?\s+against|relief\s+from)\b'
   diseases: '(diabetes|diabetic|cancer|heart\s+disease|hypertension|high\s+blood\s+pressure|obesity|arthritis|ana?emia|osteoporosis|covid|cough|flu|infections?|asthma|thyroid\s+(problems?|disorders?|diseases?)|fever|dengue|heart\s+attacks?|pcos|kidney\s+stones?|constipation|ulcers?)\b'
   # "cold" is left out: "treat yourself to a cold coffee" is not a cure claim.
   # Schedule III allows approved reduction-of-disease-risk claims, so "risk" claims are not treated as cures.
   riskWording: '\b(reduc\w*|lower\w*|lessen\w*)\b[^.]{0,40}\brisk\b|\brisk\s+of\b'
   # A disclaimer ("not intended to diagnose, treat or cure any disease") and directions for use are not claims.
   notCure: '\b(not|cannot|never|without)\b[^.;]{0,60}\b(cures?|treat(s|ment)?|prevents?|heals?|relieves?|controls?|manages?)\b'
+  # A food for people who have the condition: 10(4) and the special-dietary rules, which need a person.
+  specialDiet: '\bfor\s+(diabetic|hypertensive|obese)\s+(adults?|patients?|people|persons?|individuals?)\b|\bfor\s+(people|persons?|patients|adults|those)\s+with\b'
   useAdvice: '\bconsult\b|\bas\s+(prescribed|recommended|directed|advised|suggested)\b|\b(if|unless|when|until)\s+(recommended|prescribed)\b'
   # Schedule IV (health claims for fortified foods) permits these in so many words, e.g. item 5
   # "Iron fights Anemia" and item 1 "Vitamin A helps against night blindness". Not cure claims.

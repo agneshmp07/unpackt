@@ -46,6 +46,8 @@ export const NutritionPanel = z.object({
   percentRI: z.record(z.string(), nullableNumber).nullish(),
   /** Which column the % RI / % RDA figures are printed in. Null when the pack doesn't make it clear. */
   percentRIBasis: RIBasis,
+  /** Rows printed as a ceiling ("< 0.5 g", "not more than 1 g"): the real amount may be lower, so none can break an "up to" limit. */
+  upperLimits: z.array(z.string()).nullish().catch(null),
   /** Vitamins and minerals as printed, on the same basis as the table. */
   micronutrients: z
     .array(

@@ -211,6 +211,16 @@ describe('wordings that are not a description of the food (overnight photo run)'
     expect(flagged(['EVERYDAY HEALTHY CHOICE'])).toContain('R-HEALTHY-DESCRIPTOR');
     expect(flagged(['Heart Healthy Snack'])).toContain('R-HEALTHY-DESCRIPTOR');
   });
+  it('reports "healthy" about a person, a day or an ingredient', () => {
+    for (const text of ['Healthy Body & Mind', 'Healthy Mother & Healthy Baby', 'start your day the healthy way.', 'TIME TO GET HEALTHY', 'FATS : (From healthy nuts & seeds )',
+      'Heart Healthy Oryzanol', 'healthy kids love biscuits', 'Kids stay healthy and biscuits stay crunchy', 'Not a healthy food if eaten in excess']) {
+      expect(flagged([text]), text).not.toContain('R-HEALTHY-DESCRIPTOR');
+    }
+  });
+  it('reads disease wording sentence by sentence', () => {
+    for (const text of ['May reduce the risk of diabetes. Cures cancer', 'Doctor recommended. Consult your physician if pregnant', 'Controls diabetes']) expect(flagged([text]), text).toContain('R-PROHIBITED-CLAIMS');
+    for (const text of ['Food for diabetic adults to help manage diabetes', 'Our farms use controls against infections', 'Not intended to treat or cure any disease']) expect(flagged([text]), text).not.toContain('R-PROHIBITED-CLAIMS');
+  });
   it('does not read a flavour declaration, a colour note or a footnote as a "natural" claim', () => {
     for (const text of ['CONTAINS: ADDED FLAVOURS (NATURAL AND NATURAL IDENTICAL FLAVOURING SUBSTANCES)', 'CONTAINS ADDED FLAVOURS (NATURAL)',
       'PERMITTED NATURAL FOOD COLORS', "Oil separation is natural, it doesn't affect the quality of the product.",
@@ -255,12 +265,16 @@ describe('wording found by the December 2026 review', () => {
 });
 
 describe('percentage claims count every matching ingredient', () => {
-  const pct = (text: string, ings: Array<[string, number]>) => evaluatePack({ category: 'chocolates', claims: [{ text, location: 'front' }], ingredients: ings.map(([name, declaredPercent], order) => ({ name, declaredPercent, order })), nutrition: null, ocrConfidence: 0.95 }).filter((f) => f.ruleId === 'R-PCT-CLAIM-CONTRADICTION').length;
+  const pct = (text: string, ings: Array<[string, number | null]>) => evaluatePack({ category: 'chocolates', claims: [{ text, location: 'front' }], ingredients: ings.map(([name, declaredPercent], order) => ({ name, declaredPercent, order })), nutrition: null, ocrConfidence: 0.95 }).filter((f) => f.ruleId === 'R-PCT-CLAIM-CONTRADICTION').length;
   it('adds them up before comparing', () => {
     expect(pct('70% Cocoa', [['Cocoa mass', 50], ['Cocoa butter', 20]])).toBe(0);
     expect(pct('60% Oats', [['Oats fibre', 2], ['Rolled oats', 60]])).toBe(0);
     expect(pct('70% Cocoa', [['Cocoa mass', 30], ['Cocoa butter', 20]])).toBe(1);
     expect(pct('100% Milk', [['Milk solids', 8.5], ['Milk', 91]])).toBe(0); // 99.5%, but each figure is rounded
+    // An ingredient without a figure is no bigger than the one listed before it.
+    expect(pct('70% Cocoa', [['Cocoa mass', 50], ['Cocoa butter', null]])).toBe(0);
+    expect(pct('100% Milk', [['Toned milk', 41], ['Milk solids', null]])).toBe(1);
+    expect(pct('100% Atta', [['Atta', 72.33], ['Sugar', 20]])).toBe(1); // the FSSAI-cited case
     expect(pct('20% Extra', [['Extra virgin olive oil', 5]])).toBe(0);
   });
 });

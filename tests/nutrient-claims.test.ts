@@ -18,7 +18,8 @@ const table = (over: Partial<NutritionPanel> = {}): NutritionPanel => ({
   ...over,
 });
 
-const pack = (claims: string[], nutrition: Partial<NutritionPanel> | null, opts: { category?: string; ingredients?: string[] } = {}): ExtractedPack => ({
+const pack = (claims: string[], nutrition: Partial<NutritionPanel> | null, opts: { category?: string; ingredients?: string[]; productName?: string } = {}): ExtractedPack => ({
+  productName: opts.productName,
   category: opts.category ?? 'biscuits',
   claims: claims.map((text) => ({ text, location: 'front' as const })),
   ingredients: (opts.ingredients ?? ['Wheat flour', 'Palm oil']).map((name, order) => ({ name, declaredPercent: null, order })),
@@ -346,13 +347,29 @@ describe('Schedule I routes and limits as amended in December 2022', () => {
   });
   it('allows edible oils 1 g of trans fat per 100 g, other foods under 0.2 g', () => {
     const oil = (transFatG: number, category: string) => result(pack(['Trans Fat Free'], { transFatG }, { category }));
-    expect(oil(1, 'oils_ghee').passed).toEqual(['Trans Fat Free']);
+    // "1 g": the Schedule does not say whether exactly 1 g is allowed.
+    expect([oil(1, 'oils_ghee').passed, oil(1, 'oils_ghee').flags]).toEqual([[], []]);
+    expect(oil(0.5, 'oils_ghee').passed).toEqual(['Trans Fat Free']);
     expect(oil(2, 'oils_ghee').flags).toEqual(['Trans Fat Free']);
     expect(oil(1, 'biscuits').flags).toEqual(['Trans Fat Free']);
   });
   it('does not flag gluten free on jowar atta or rice rava, only on wheat', () => {
     const g = (i: string) => result(pack(['Gluten Free'], null, { category: 'flours', ingredients: [i] })).flags.length;
     expect(['Jowar atta', 'Rice rava', 'Packed in a facility that also handles wheat', 'Atta', 'Multigrain atta (wheat, jowar)'].map(g)).toEqual([0, 0, 0, 1, 1]);
+  });
+  // Everything below came from the independent review of the December 2022 rules.
+  it('never flags a figure printed as "less than" or "not more than"', () => {
+    const t = (upperLimits: string[]) => result(pack(['Trans Fat Free'], { transFatG: 0.5, upperLimits })).flags.length;
+    expect([t([]), t(['transFatG'])]).toEqual([1, 0]);
+  });
+  it('reports what the regulation leaves open: naturally, supplements, Daily Value notes, paneer, salt', () => {
+    const flags = (claims: string[], table: object, over: object) => result(pack(claims, table, over)).flags;
+    expect(flags(['Naturally low in fat'], { fatG: 5 }, {})).toEqual([]);
+    expect(flags(['Low fat', 'Health Supplement'], { fatG: 5 }, {})).toEqual([]);
+    expect(flags(['Low fat'], { fatG: 5 }, {})).toEqual(['Low fat']);
+    expect(flags(['Low fat'], { fatG: 2.5 }, { category: 'dairy', productName: 'Cow Milk Paneer' })).toEqual([]);
+    expect(flags(['Trans Fat Free'], { transFatG: 0.8 }, { category: 'dairy', productName: 'Table Margarine' })).toEqual([]);
+    expect(flags(['Zero sugar crash', 'Made with low fat milk'], { sugarsG: 20, fatG: 9 }, {})).toEqual([]);
   });
   it('reads a "not" before the claim', () => {
     expect(result(pack(['Not gluten free', 'Not suitable for a lactose-free diet'], null, { ingredients: ['Wheat flour', 'Lactose'] })).flags).toEqual([]);

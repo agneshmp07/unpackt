@@ -197,7 +197,7 @@ export function mergePacks(packs: ExtractedPack[]): ExtractedPack {
   const percentRI = riRead?.percentRI ?? null;
   const percentRIBasis = riRead?.percentRIBasis ?? null;
   const micronutrients = reads.map((n) => n.micronutrients ?? []).sort((a, b) => b.length - a.length)[0] ?? [];
-  const nutrition = chosen ? { ...chosen, percentRI, percentRIBasis, micronutrients } : null;
+  const nutrition = chosen ? { ...chosen, percentRI, percentRIBasis, micronutrients, upperLimits: [...new Set(reads.flatMap((n) => n.upperLimits ?? []))] } : null;
 
   // The same claim is often printed on more than one side; keep it once.
   // Brand text on any side stays brand text.

@@ -43,6 +43,7 @@ export interface WordingClaimsConfig {
     riskWording: string;
     /** Disclaimers ("not intended to treat...") and directions for use ("as prescribed by"). */
     notCure: string;
+    specialDiet: string;
     useAdvice: string;
     permitted: string[];
     suitability: string;
@@ -59,6 +60,7 @@ const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items
 /** INS numbers in an ingredient name ("Raising agent (500(ii))", "INS 211", "160a"), skipping amounts ("500 mg"). */
 export function insNumbers(name: string): number[] {
   const out: number[] = [];
+  if (/^\s*(vitamin|mineral)/i.test(name) && !/\bins\b/i.test(name)) return out; // "Vitamin mix 200"
   for (const m of name.matchAll(/\b(\d{3,4})(?=[a-z]?\b)(?!\s*(?:%|mg|mcg|µg|g(?:ms?|rams?)?\b|kg|ppm|ml|kcal|kj|iu))/gi)) out.push(Number(m[1]));
   return out;
 }
@@ -92,7 +94,7 @@ export function noAddedSaltResults(pack: ExtractedPack, rule: Rule, cfg = loadWo
     if (reasons.length) {
       c.flag(
         claim.text,
-        `Claim "${claim.text}" but ${reasons.join(', and ')}. Regulation 6(2) allows this claim only when no sodium salts, no ingredients containing added sodium salts, and nothing used in place of salt have been added.`,
+        `Claim "${claim.text}" but ${reasons.join(', and ')}. Regulation 6(2) allows this claim only when no sodium salts, no ingredients containing added sodium salts, and no ingredient containing sodium salts used in place of them has been added.`,
         'ingredients',
       );
       continue;
@@ -242,12 +244,15 @@ export function prohibitedResults(pack: ExtractedPack, rule: Rule, cfg = loadWor
 
   for (const claim of pack.claims) {
     const text = claim.text;
-    if (cure.test(text) && !re(p.notCure).test(text) && !re(p.riskWording).test(text) && !matchesAny(p.permitted, text)) {
+    // Sentence by sentence: "May reduce the risk of diabetes. Cures cancer." is not excused by its first half.
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    const cures = sentences.filter((s) => cure.test(s) && !re(p.notCure).test(s) && !re(p.riskWording).test(s) && !matchesAny(p.permitted, s));
+    if (cures.some((s) => !re(p.specialDiet).test(s))) {
       c.flag(text, `Claim "${text}" refers to preventing, relieving, treating or curing a disease. Regulation 10(1) says no claim shall refer to a food's suitability for that unless another regulation permits it.`, 'claim wording');
-    } else if (re(p.suitability).test(text)) {
-      c.unsettled(text, `"${text}" presents the food as suitable for people with diabetes. Regulation 10(1) bars claims about a food's suitability for treating a disease, and 10(4) limits claims on foods for special dietary use. Whether this wording crosses that line needs a person to decide.`);
+    } else if (cures.length || re(p.suitability).test(text)) {
+      c.unsettled(text, `"${text}" presents the food as suitable for people with a disease. Regulation 10(1) bars claims about a food's suitability for treating a disease, and 10(4) limits claims on foods for special dietary use. Whether this wording crosses that line needs a person to decide.`);
     }
-    if ((byPro.test(text) || proBy.test(text)) && !re(p.useAdvice).test(text)) {
+    if (sentences.some((s) => (byPro.test(s) || proBy.test(s)) && !re(p.useAdvice).test(s))) {
       c.flag(text, `Claim "${text}" says the food is recommended or approved by doctors or health professionals. Regulation 10(2) says no label shall carry words implying that a food is recommended, prescribed or approved by medical practitioners.`, 'claim wording');
     }
   }

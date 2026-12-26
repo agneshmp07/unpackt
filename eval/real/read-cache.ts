@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { EXTRACTION_PROMPT, GEMINI_MODEL } from '../../src/extract/extractPack';
 
-const OLD_PROMPTS = ['./run-prompt.txt', './run-prompt-2.txt'].map((f) => new URL(f, import.meta.url)).filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8'));
+const OLD_PROMPTS = ['./run-prompt.txt', './run-prompt-2.txt', './run-prompt-3.txt'].map((f) => new URL(f, import.meta.url)).filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8'));
 const key = (prompt: string, b64: string) => createHash('sha256').update(prompt).update(GEMINI_MODEL).update(b64).digest('hex');
 
 /** The cached reply for a photo and the prompt it answered, or null if the photo was never read. */
