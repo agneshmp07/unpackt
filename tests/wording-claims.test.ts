@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAll } from '../src/rules/engine';
+import { evaluateAll, evaluatePack } from '../src/rules/engine';
 import { insNumbers } from '../src/rules/wordingClaims';
 import type { ExtractedPack } from '../src/schema';
 
@@ -234,5 +234,32 @@ describe('brand taglines, medicines and ingredient-only wording (held-back categ
   });
   it('does not flag "pure" in "pure, highest grade tea leaves"', () => {
     expect(flagged(['Pure, highest grade tea leaves.'], 'Chamomile Blend')).not.toContain('R-RESTRICTED-DESCRIPTORS');
+  });
+});
+
+describe('wording found by the December 2026 review', () => {
+  const flags = (text: string, name = 'Acme Crunch') => evaluatePack({ productName: name, category: 'biscuits', claims: [{ text, location: 'front' }], ingredients: [{ name: 'Wheat flour', declaredPercent: null, order: 0 }, { name: 'Sugar', declaredPercent: null, order: 1 }], nutrition: null, ocrConfidence: 0.95 }).length;
+  it.each([
+    'This product is not intended to treat diabetes', 'Does not cure cancer', 'To be taken as prescribed by a physician', 'Consult physician if recommended dose exceeded',
+    'Milk from cows free of antibiotics and infections', 'Festive treats for flu season', 'Iron helps prevent anaemia', 'Reduces the risk of heart disease',
+    'Product being natural, the taste and colour may vary', 'A home-made feast is only minutes away', 'For HEALTHY HEARTS', 'Healthy fatty acids', 'Supports healthy immunity', 'Eat healthy, live healthy', 'Think healthy drink healthy',
+  ])('does not flag "%s"', (text) => expect(flags(text)).toBe(0));
+  it.each([
+    'Controls Diabetes', 'They also help control diabetes', 'Protects against cancer', 'Relief from constipation', 'Risk-free cure for diabetes', 'Iron-rich cure for diabetes and anaemia', 'Anti-diabetic',
+    'A healthy biscuit for a healthy heart', 'Eat healthy biscuits every day', 'Healthy food. Healthy lifestyle',
+  ])('flags "%s"', (text) => expect(flags(text)).toBe(1));
+  it('does not take an ordinary first word for a brand', () => {
+    expect(flags('Healthy and good for you', 'Good Day Cookies')).toBe(1);
+    expect(flags('Homemade masala taste', 'Masala Chips')).toBe(1);
+  });
+});
+
+describe('percentage claims count every matching ingredient', () => {
+  const pct = (text: string, ings: Array<[string, number]>) => evaluatePack({ category: 'chocolates', claims: [{ text, location: 'front' }], ingredients: ings.map(([name, declaredPercent], order) => ({ name, declaredPercent, order })), nutrition: null, ocrConfidence: 0.95 }).filter((f) => f.ruleId === 'R-PCT-CLAIM-CONTRADICTION').length;
+  it('adds them up before comparing', () => {
+    expect(pct('70% Cocoa', [['Cocoa mass', 50], ['Cocoa butter', 20]])).toBe(0);
+    expect(pct('60% Oats', [['Oats fibre', 2], ['Rolled oats', 60]])).toBe(0);
+    expect(pct('70% Cocoa', [['Cocoa mass', 30], ['Cocoa butter', 20]])).toBe(1);
+    expect(pct('20% Extra', [['Extra virgin olive oil', 5]])).toBe(0);
   });
 });

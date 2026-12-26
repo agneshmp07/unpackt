@@ -2,3 +2,5 @@
 .env.*
 internal/
 node_modules/
+eval/
+tests/

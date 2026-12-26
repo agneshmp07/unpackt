@@ -11,9 +11,9 @@ rules:
       A front-of-pack "N% X" claim where the ingredient list declares X at less
       than N percent.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 4(1)"
-    clauseSource: "Official compendium, version II (16.11.2021), page 3: claims must be not misleading. Text checked; awaiting human review. The compendium has no rule specific to percentage ingredient claims."
+    clauseSource: "Official compendium, version IV (14.12.2022), page 3: claims must be not misleading. Text checked; awaiting human review. The compendium has no rule specific to percentage ingredient claims."
     clauseVerified: false
-    sourceUrl: https://www.iflr.com/pdf/fssai-draft-article-for-approval-pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: null
     version: 1
     notes: >-
@@ -47,9 +47,9 @@ rules:
       "genuine", "authentic", "traditional", "original", and anything in a
       brand name. Lists in rules/wording_claims.yaml.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 9(2) and Schedule V"
-    clauseSource: "Official compendium, version II (16.11.2021): regulation 9(2) on page 7; Schedule V on pages 21 to 23. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022): regulation 9(2) on page 6; Schedule V on pages 14 to 15. Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: null
     version: 2
   - id: R-NUTRIENT-CLAIM-THRESHOLDS
@@ -64,9 +64,9 @@ rules:
       (gluten, lactose, GI, probiotics, omega-3, DHA, MUFA/PUFA) are reported,
       or flagged only when the ingredient list rules the claim out.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 5(3) and Schedule I"
-    clauseSource: "Official compendium, version II (16.11.2021): regulation 5(3) on page 4; Schedule I as substituted (operational from 26.10.2021) on pages 11 to 15. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022): regulation 5(3) on page 4; Schedule I on pages 7 to 10. Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: "2021-10-26"
     version: 2
 
@@ -79,9 +79,9 @@ rules:
       What a label cannot show (reconstituted concentrate, the "contains
       naturally occurring sugars" line) is reported, never flagged.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 6(1)"
-    clauseSource: "Official compendium, version II (16.11.2021), regulation 6(1) on page 5. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022), regulation 6(1) on page 4. Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: null
     version: 1
 
@@ -94,9 +94,9 @@ rules:
       only from the pack's own printed %RDA; a fibre shortfall is reported, not
       flagged.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 7(1)(b) and Schedule I"
-    clauseSource: "Official compendium, version II (16.11.2021): regulation 7(1)(b) on page 6; Schedule IV on page 21. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022): regulation 7(1)(b) on page 5; Schedule IV on page 13. Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: null
     version: 1
 
@@ -106,12 +106,12 @@ rules:
     description: >-
       Comparative claims ("30% less sugar", "reduced fat"). Flagged only when
       the claim itself states a difference below 30% for energy or a
-      macronutrient; otherwise reported, because the compared food is not on
+      macronutrient, or below 25% for sodium (10% for salt itself); otherwise reported, because the compared food is not on
       the pack.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 5(4) and 5(5)"
-    clauseSource: "Official compendium, version II (16.11.2021), page 4, regulation 5(4) as substituted (operational from 26.10.2021). Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022), page 4, regulation 5(4). Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: "2021-10-26"
     version: 1
 
@@ -123,9 +123,9 @@ rules:
       ingredient containing added salt (sauces, pickles...) or one used in place
       of salt (seaweed). Other sodium compounds are reported, not flagged.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 6(2)"
-    clauseSource: "Official compendium, version II (16.11.2021), page 5, regulation 6(2) as substituted. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022), page 4, regulation 6(2). Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: "2021-10-26"
     version: 1
 
@@ -137,9 +137,9 @@ rules:
       MSG", "no additives": flagged when the ingredient list names an additive
       of that class. A pass only means none is listed.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 6(3)"
-    clauseSource: "Official compendium, version II (16.11.2021), pages 5 to 6, regulation 6(3) as substituted. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022), pages 4 to 5, regulation 6(3). Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: "2021-10-26"
     version: 1
 
@@ -151,9 +151,9 @@ rules:
       reported (it needs an ICMR dietary-guideline statement); "healthy" in a
       brand name is reported.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 8(3)"
-    clauseSource: "Official compendium, version II (16.11.2021), page 7, regulation 8. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022), page 6, regulation 8. Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: null
     version: 1
 
@@ -166,9 +166,9 @@ rules:
       professionals. Schedule IV wordings and reduction-of-risk wording are not
       treated as cure claims.
     clause: "Food Safety and Standards (Advertising and Claims) Regulations, 2018, regulation 10(1) and 10(2)"
-    clauseSource: "Official compendium, version II (16.11.2021), page 7, regulation 10. Text read from the PDF; awaiting human review."
+    clauseSource: "Official compendium, version IV (14.12.2022), page 6, regulation 10. Text read from the PDF; awaiting human review."
     clauseVerified: false
-    sourceUrl: https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
+    sourceUrl: https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
     effectiveDate: null
     version: 1
 

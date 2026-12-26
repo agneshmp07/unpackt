@@ -1,8 +1,8 @@
 # Nutrition claims: regulation 5 and Schedules I and II of the Food Safety and Standards
-# (Advertising and Claims) Regulations, 2018, as substituted (operational from 26 October 2021).
-# Every number is copied from the official FSSAI compendium, version II (16.11.2021):
-# https://fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_16_11_2021.pdf
-#   regulation 5(3)-(5), page 4; Schedule I (substituted), pages 11 to 15; Schedule II (substituted), pages 15-16.
+# (Advertising and Claims) Regulations, 2018, as amended up to December 2022.
+# Every number is copied from the official FSSAI compendium, version IV (14.12.2022):
+# https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Advertising_Claims_Regulations_14_12_2022.pdf
+#   regulation 5(3)-(5), page 4; Schedule I, pages 7 to 10; Schedule II, page 10.
 # Regulation 5(3): a nutrient content claim "or any synonymous claim" must meet Schedule I, with
 # wording flexibility as per Schedule II (Free: zero, no, without, negligible. Low: little, few (for
 # calories), contains a small amount of, low source of, lite, light. High: rich. Source: provides, contains).
@@ -15,7 +15,7 @@
 # All matching rows are checked, so "Low fat, high fibre" is two checks. Patterns exclude each other
 # where one wording contains another ("very low sodium" is not also "low sodium").
 # "90% fat free" is not "fat free": the Schedule sets no figure for a percentage claim, so it is not checked (a real pack).
-schedule: Schedule I (as substituted w.e.f. 26.10.2021)
+schedule: Schedule I (as amended in December 2022)
 claims:
   - id: energy-free
     label: energy free
@@ -63,9 +63,10 @@ claims:
     patterns: ['\btrans[\s-]?fats?[\s-]?free\b', '(?<![\d.,])\b(zero|no|0\s?g|0\s?%|without|negligible)[\s-]?trans[\s-]?fats?\b']
     nutrient: transFatG
     unit: g
-    # "less than 0.2g trans fat per 100 g or 100ml of food". The 1 g limit for edible oils/fats is
-    # not used: no oil or fat category is enabled.
+    # "less than 0.2 g trans fat per 100 g for solids or 100 ml for liquids. Provided that for edible oils/fats:
+    # 1 g per 100 g or 100 ml of edible oils or fats" (row 6).
     lessThan: { solid: 0.2, liquid: 0.2 }
+    categoryMax: { oils_ghee: 1 }
   - id: cholesterol-free
     label: cholesterol free
     patterns: ['\bcholesterol[\s-]?free\b', '(?<![\d.,])\b(zero|no|0\s?mg|0\s?%|without|negligible)[\s-]?cholesterol\b']
@@ -93,7 +94,7 @@ claims:
     patterns: ['\blow[\s-]?(in[\s-])?sugars?\b']
     nutrient: sugarsG
     unit: g
-    max: { solid: 6, liquid: 2.5 }
+    max: { solid: 5, liquid: 2.5 }
   - id: sodium-free
     label: sodium free
     patterns: ['\b(sodium|salt)[\s-]?free\b', '(?<![\d.,])\b(zero|no|0\s?mg|without|negligible)[\s-]?sodium\b', '\bno[\s-]salt\b(?![\s-]added)']
@@ -132,20 +133,20 @@ claims:
     nutrient: proteinG
     unit: '% of RDA'
     # % of RDA. Read only from the pack's own printed %RDA for protein: no RDA value is held here.
-    rda: { riKey: protein, solid: 20, liquid: 10, per100kcal: 10 }
+    rda: { riKey: protein, solid: 20, liquid: 10, per100kcal: 10, perServing: 20 }
   - id: source-of-protein
     label: source of protein
     patterns: ['\bsource[\s-]of[\s-]protein\b']
     softPatterns: ['\b(contains|provides)[\s-]protein\b']
     nutrient: proteinG
     unit: '% of RDA'
-    rda: { riKey: protein, solid: 10, liquid: 5, per100kcal: 5 }
+    rda: { riKey: protein, solid: 10, liquid: 5, per100kcal: 5, perServing: 10 }
 
-# Schedule I row 12: vitamin(s) and/or mineral(s), as % of RDA per 100 g (solid) / 100 ml (liquid).
+# Schedule I row 12: vitamin(s) and/or mineral(s), as % of RDA per 100 g (solid), 100 ml (liquid), 100 kcal or serving. Any one is enough.
 # Read only from the %RDA the pack prints for that vitamin or mineral.
 micronutrients:
-  high: { solid: 30, liquid: 15 }
-  source: { solid: 15, liquid: 7.5 }
+  high: { solid: 30, liquid: 15, per100kcal: 10, perServing: 30 }
+  source: { solid: 15, liquid: 7.5, per100kcal: 5, perServing: 15 }
   highWords: '\b(high|rich)[\s-]?(in[\s-])?'
   highAfter: '[\s-]rich\b'
   sourceWords: '\bsource[\s-]of[\s-]'
@@ -167,6 +168,8 @@ labOnly:
     contradictedBy: ['wheat', 'atta', 'maida', 'semolina', 'suji', 'sooji', 'rava', 'barley', 'rye', 'dalia', 'bulgur', 'couscous', 'seitan', 'vital gluten']
     # Wheat starch can be made gluten free, so it does not rule the claim out.
     notContradictedBy: ['wheat starch', 'buckwheat']
+    # "Jowar atta" and "rice rava" are other grains milled like wheat; an allergen line is not an ingredient.
+    notThatGrain: '^(?!.*\b(wheat|maida|barley|rye)\b).*\b(jowar|sorghum|bajra|ragi|nachni|rice|chawal|millets?|maize|makk[ai]|corn|besan|gram|chana|chickpea|moong|urad|quinoa|amaranth|rajgira|singhara|kuttu|soya?|coconut|almond|banana)\b|\b(facility|may\s+contain|traces|gluten[\s-]?free)\b'
   - id: lactose-free
     label: lactose free
     patterns: ['\blactose[\s-]?free\b', '\b(no|zero|without)[\s-]lactose\b']
@@ -184,11 +187,11 @@ labOnly:
   - id: omega-3
     label: omega-3 fatty acids
     patterns: ['\bomega[\s-]?3\b']
-    condition: at least 0.3 g alpha-linolenic acid, or 40 mg EPA plus DHA, per 100 g and/or per 100 kcal (twice that for "high")
+    condition: at least 0.3 g alpha-linolenic acid, or 40 mg EPA plus DHA, per 100 g or per 100 kcal (twice that for "high")
   - id: dha
     label: source of DHA
     patterns: ['\bdha\b']
-    condition: at least 40 mg of DHA per 100 g and per 100 kcal
+    condition: at least 40 mg of DHA per 100 g or per 100 kcal
   - id: mufa-pufa
     label: high in MUFA or PUFA
     patterns: ['\b(mufa|pufa|mono[\s-]?unsaturated|poly[\s-]?unsaturated)\b']
@@ -206,8 +209,11 @@ comparative:
   amountStatement: '\bthan\s+\d'
   macroMinPercent: 30
   microRDAPercent: 10
+  # 5(4)(c): sodium or salt 25%; salt sold as such 10%.
+  sodiumMinPercent: 25
+  saltMinPercent: 10
 
-# Regulation 6(1), page 5: non-addition of sugars.
+# Regulation 6(1), page 4: non-addition of sugars.
 noAddedSugar:
   patterns: ['\bno[\s-]added[\s-]sugars?\b', '\bno[\s-]sugars?[\s-]added\b', '\bwithout[\s-]added[\s-]sugars?\b', '\b(zero|0\s?g)[\s-]added[\s-]sugars?\b', '\bno[\s-]added[\s-]0\s?%[\s-]sugars?\b']
   # 6(1)(a)(i): "no sugars of any type have been added (Examples: sucrose, glucose, honey, molasses, corn syrup, etc.)"
@@ -221,6 +227,6 @@ noAddedSugar:
   uncertainIngredients: ['dates', 'raisins', 'dried fruit', 'malt extract', 'enzyme', 'enzymes', 'amylase']
   # Not sugars: sugar alcohols (polyols), sugar-free or lactose-free ingredients, and flavourings
   # named after a sugar ("honey flavour"), and fructo-oligosaccharide (FOS), a dietary fibre whose name contains "fructose".
-  notSugar: '\bsugar[\s-]?(alcohols?|free)\b|\bno[\s-]added[\s-]sugars?\b|\blactose[\s-]?free\b|\bunsweetened\b|\bnon[\s-]?sugar\b|\bflavou?r(ing|ed)?s?\b|\bfructo(se)?[\s-]?oligo[\s-]?sacchar|\boligofructose\b'
+  notSugar: '\bsugar[\s-]?(alcohols?|free)\b|\bno[\s-]added[\s-]sugars?\b|\blactose[\s-]?free\b|\bunsweetened\b|\bnon[\s-]?sugar\b|\bflavou?r(ing|ed)?s?\b|\bfructo(se)?[\s-]?oligo[\s-]?sacchar|\boligofructose\b|\bcontains?\s+lactose\b|\b(no|without)\s+(added\s+)?sugars?\b|\bsugar\s*cane\s+fib|\bsugar\s+(substitute|replacer)\b|\bglucose\s+oxidase\b'
   # 6(1)(b): where sugars are naturally present, the label must also say this.
   naturalSugarsStatement: '\bnaturally[\s-]occur+ing[\s-]sugars?\b'

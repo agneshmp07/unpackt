@@ -5,6 +5,7 @@ import { checkConsistency, toPer100g, type Per100g } from './nutrition/normalise
 import { buildNutritionView, type NutritionRow } from './nutrition/view.js';
 import { describeFlag, evaluateAll, type Flag, type NotSettled } from './rules/engine.js';
 import { isLiquid } from './rules/nutrientClaims.js';
+import { insNumbers } from './rules/wordingClaims.js';
 import type { ExtractedPack, NutritionPanel } from './schema.js';
 
 export interface AuditReport {
@@ -65,7 +66,7 @@ export function auditPack(pack: ExtractedPack): AuditReport {
 
   // A category the rules are not set up for: no claim is checked, but what the table says is still shown.
   // An Ayurvedic medicine filed under a food category (a real oil-category pack, listing an "Excipient"): not a food, so nothing is checked.
-  const medicine = /\bayurved(ic|a)\s+(proprietary\s+)?medicine\b/i.test([productName ?? '', ...claims].join(' ')) || pack.ingredients.some((i) => /\bexcipients?\b/i.test(i.name));
+  const medicine = /(?<!\bnot\s+(an?\s+)?)\bayurved(ic|a)\s+(?:(?:&|and|or|patent|propriet[aory]+)\s+)*medicines?\b(?!\s+inspired)/i.test([productName ?? '', ...claims].join(' ')) || pack.ingredients.some((i) => /\bexcipients?\b/i.test(i.name) && insNumbers(i.name).length === 0);
   if (categoryStatus(pack.category) !== 'demo' || medicine) {
     return {
       status: 'unsupported_category',

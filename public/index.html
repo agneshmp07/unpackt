@@ -986,7 +986,7 @@
         const data = await audit({ pack: found.pack });
         if (mine !== flight) return;
         isSample = false;
-        fromSearch = { code, source: found.source === 'shopper' ? 'shopper' : 'off' };
+        fromSearch = { code, source: found.source === 'shopper' ? 'shopper' : 'off', readOn: found.readOn };
         savedRead = null;
         handle(data);
       } catch {
@@ -1107,10 +1107,9 @@
 
       const off = $('offNote');
       off.hidden = !fromSearch && !savedRead;
-      if (fromSearch?.source === 'shopper') off.textContent = t('shopperNote');
-      else if (!fromSearch && savedRead) off.textContent = t(savedRead === 'saved' ? 'savedNote' : 'saveFailed');
+      if (!fromSearch && savedRead) off.textContent = t(savedRead === 'saved' ? 'savedNote' : 'saveFailed');
       else if (fromSearch) {
-        off.replaceChildren(el('span', { text: `${t('offNote')} ` }),
+        off.replaceChildren(el('span', { text: `${fromSearch.source === 'shopper' ? `${t('shopperNote')}${fromSearch.readOn ? ` (${fromSearch.readOn})` : ''}` : t('offNote')} ` }),
           el('a', { text: t('offLink'), attrs: { href: `https://world.openfoodfacts.org/product/${encodeURIComponent(fromSearch.code)}`, target: '_blank', rel: 'noopener' } }));
       }
       renderGlance(r);

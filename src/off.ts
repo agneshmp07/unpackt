@@ -206,7 +206,8 @@ export async function searchProducts(query: string, fetcher: typeof fetch = fetc
 export async function productPack(code: string, fetcher: typeof fetch = fetch): Promise<{ pack: ExtractedPack; image: string | null } | null> {
   const saved = findProduct(code);
   if (saved) return { pack: toPack(saved), image: saved.image };
-  const data = await offJson(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=${PRODUCT_FIELDS}`, fetcher);
+  const data = await offJson(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}?fields=${PRODUCT_FIELDS}`, fetcher)
+    .catch((err) => { if (/answered 404/.test(String(err))) return {}; throw err; }); // it answers 404 for a barcode it doesn't have
   if (data.status !== 1 || !data.product) return null;
   const p = data.product;
   return { pack: toPack(trim(p, categoryFromTags(p.categories_tags, p.product_name))), image: typeof p.image_front_small_url === 'string' ? p.image_front_small_url : null };

@@ -23,7 +23,7 @@ export interface WordingClaimsConfig {
     otherSodiumIns: number[];
   };
   additives: AdditiveDef[];
-  healthy: { pattern: string; dietPattern: string; bodyPattern: string; lifestylePattern: string; maxFlagChars: number };
+  healthy: { pattern: string; dietPattern: string; bodyPattern: string; /** "healthy" said straight of a food ("healthy biscuits"). */ foodPattern: string; lifestylePattern: string; maxFlagChars: number };
   scheduleV: {
     banned: Array<{ pattern: string; text: string }>;
     natural: string;
@@ -41,6 +41,9 @@ export interface WordingClaimsConfig {
     diseaseVerbs: string;
     diseases: string;
     riskWording: string;
+    /** Disclaimers ("not intended to treat...") and directions for use ("as prescribed by"). */
+    notCure: string;
+    useAdvice: string;
     permitted: string[];
     suitability: string;
     professionals: string;
@@ -56,17 +59,19 @@ const list = (items: string[]) => (items.length <= 1 ? items.join('') : `${items
 /** INS numbers in an ingredient name ("Raising agent (500(ii))", "INS 211", "160a"), skipping amounts ("500 mg"). */
 export function insNumbers(name: string): number[] {
   const out: number[] = [];
-  for (const m of name.matchAll(/\b(\d{3,4})(?=[a-z]?\b)(?!\s*(?:%|mg|mcg|µg|g\b|ml|kcal|kj|iu))/gi)) out.push(Number(m[1]));
+  for (const m of name.matchAll(/\b(\d{3,4})(?=[a-z]?\b)(?!\s*(?:%|mg|mcg|µg|g(?:ms?|rams?)?\b|kg|ppm|ml|kcal|kj|iu))/gi)) out.push(Number(m[1]));
   return out;
 }
 
 /** True when the claim line is the product's own name, its logo or tagline, or a brand note, not a claim about the food. */
+const ORDINARY_FIRST_WORD = /^(pure|natur(e|al|ally)|fresh(ly)?|health(y|ier)?|organic|real|original|premium|special|super|ultra|royal|golden|classic|good(ness)?|best|whole(some)?|wheat|with|made|home(made)?|love|farm|milk|masala|mango|multi(grain)?|choco(late)?|oats?|rice|fruits?|green|black|white|brown|dark|sweet|salt(ed|y)?|spic(e|es|y)|tasty?|crunchy?|crispy?|roasted|baked|butter|cream(y)?|coconut|almonds?|cashews?|peanuts?|cookies?|biscuits?|bread|snacks?|juice|drink|honey|corn|protein|energy|daily|high|zero|free|diet|lite|light|fine|rich|traditional|authentic|indian|instant|ready)$/;
 function isBrand(pack: ExtractedPack, claim: Claim, brandNote: string): boolean {
   const name = (pack.productName ?? '').toLowerCase().trim();
   const t = claim.text.toLowerCase().trim();
   // The brand is usually the first word of the name ("Amulya ..."): a line built on it is a tagline.
   const first = name.split(/\s+/)[0] ?? '';
-  const onBrand = first.length >= 4 && !/^(pure|natural|fresh|healthy|organic|real|original|premium|special|super|ultra|royal|golden|classic)/.test(first) && t.includes(first.slice(0, 4));
+  // An ordinary word ("Good", "Wheat", "Masala") is not a brand, however the name starts.
+  const onBrand = first.length >= 4 && !ORDINARY_FIRST_WORD.test(first) && t.split(/[^\p{L}\p{M}\p{N}]+/u).some((x) => x.length >= 4 && first.startsWith(x)); // "Amul" for "Amulya"
   return claim.brand === true || onBrand || re(brandNote).test(claim.text) || (name !== '' && (name.includes(t) || t.includes(name)));
 }
 
@@ -80,7 +85,7 @@ export function noAddedSaltResults(pack: ExtractedPack, rule: Rule, cfg = loadWo
     const reasons: string[] = [];
     const salt = namesWith(pack, def.saltIngredients).filter((i) => !re(def.notSalt).test(i.name));
     if (salt.length) reasons.push(`the ingredient list includes ${list(salt.map((i) => i.name))}`);
-    const containing = namesWith(pack, def.saltContainingIngredients).filter((i) => !salt.includes(i));
+    const containing = namesWith(pack, def.saltContainingIngredients).filter((i) => !salt.includes(i) && !re(def.notSalt).test(i.name));
     if (containing.length) reasons.push(`the ingredient list includes ${list(containing.map((i) => i.name))}, which contain added salt`);
     const substitute = namesWith(pack, def.saltSubstituteIngredients).filter((i) => !salt.includes(i) && !containing.includes(i));
     if (substitute.length) reasons.push(`the ingredient list includes ${list(substitute.map((i) => i.name))}, which contain sodium salts used in place of salt`);
@@ -145,10 +150,15 @@ export function healthyResults(pack: ExtractedPack, rule: Rule, cfg = loadWordin
   const c = collector(rule);
   for (const claim of pack.claims) {
     const text = claim.text;
-    if (!re(cfg.healthy.pattern).test(text) || re(cfg.healthy.bodyPattern).test(text)) continue;
-    if (re(cfg.healthy.dietPattern).test(text)) {
+    if (!re(cfg.healthy.pattern).test(text)) continue;
+    // One excused phrase does not excuse the line: "a healthy biscuit for a healthy heart" still calls the biscuit healthy.
+    const h = cfg.healthy;
+    const rest = [h.bodyPattern, h.dietPattern, h.lifestylePattern].reduce((s, p) => s.replace(new RegExp(p, 'gi'), ' '), text);
+    const aboutFood = re(h.foodPattern).test(text) || re(h.pattern).test(rest);
+    if (!aboutFood && re(h.bodyPattern).test(text)) continue;
+    if (!aboutFood && re(cfg.healthy.dietPattern).test(text)) {
       c.unsettled(text, `"${text}" relates the food to a healthy diet. Regulation 8(1) allows this only with a statement relating the food to the ICMR Dietary Guidelines for Indians. Check the pack for that statement.`);
-    } else if (re(cfg.healthy.lifestylePattern).test(text)) {
+    } else if (!aboutFood && re(cfg.healthy.lifestylePattern).test(text)) {
       c.unsettled(text, `"${text}" uses "healthy" about the person or as a figure of speech, not to describe the food. Regulation 8(3) says a food shall not be presented as if it will by itself impart health; whether this slogan does that needs a person to decide.`);
     } else if (text.length > cfg.healthy.maxFlagChars) {
       c.unsettled(text, `"${text.slice(0, 80)}..." is a long passage that uses "healthy", most likely a brand story or a recipe, not a claim. Regulation 8(3) says foods shall not be described as "healthy"; whether this passage does that needs a person to decide.`);
@@ -181,8 +191,10 @@ export function scheduleVResults(pack: ExtractedPack, rule: Rule, cfg = loadWord
       continue;
     }
 
-    const naturalUse = re(v.natural).test(text) && !re(v.naturalAllowed).test(text);
-    const pureUse = re(v.pure).test(text) && !re(v.pureAllowed).test(text);
+    // Sentence by sentence: "100% Natural. Made with natural spices" is not excused by its second half.
+    const sentences = text.split(/(?<=[.!])\s+/);
+    const naturalUse = sentences.some((s) => re(v.natural).test(s) && !re(v.naturalAllowed).test(s));
+    const pureUse = sentences.some((s) => re(v.pure).test(s) && !re(v.pureAllowed).test(s));
     for (const [word, used, item, allowed] of [
       ['natural', naturalUse, '1(c)', '"made from natural ingredients"'],
       ['pure', pureUse, '3(b)', '"made with pure ingredients"'],
@@ -224,18 +236,18 @@ export function scheduleVResults(pack: ExtractedPack, rule: Rule, cfg = loadWord
 export function prohibitedResults(pack: ExtractedPack, rule: Rule, cfg = loadWordingClaims()): Results {
   const c = collector(rule);
   const p = cfg.prohibited;
-  const cure = re(`${p.diseaseVerbs}[\\w\\s,-]{0,15}?\\b${p.diseases}`);
+  const cure = re(`(?:${p.diseaseVerbs}[\\w\\s,-]{0,15}?\\b|\\banti[\\s-]?)${p.diseases}`);
   const byPro = re(`\\b${p.professionals}\\b[\\s-]*(?:\\w+[\\s-]+){0,2}?${p.endorsements}\\b`);
   const proBy = re(`\\b${p.endorsements}\\s+by\\s+(?:\\w+\\s+){0,2}?${p.professionals}\\b`);
 
   for (const claim of pack.claims) {
     const text = claim.text;
-    if (cure.test(text) && !re(p.riskWording).test(text) && !matchesAny(p.permitted, text)) {
+    if (cure.test(text) && !re(p.notCure).test(text) && !re(p.riskWording).test(text) && !matchesAny(p.permitted, text)) {
       c.flag(text, `Claim "${text}" refers to preventing, relieving, treating or curing a disease. Regulation 10(1) says no claim shall refer to a food's suitability for that unless another regulation permits it.`, 'claim wording');
     } else if (re(p.suitability).test(text)) {
       c.unsettled(text, `"${text}" presents the food as suitable for people with diabetes. Regulation 10(1) bars claims about a food's suitability for treating a disease, and 10(4) limits claims on foods for special dietary use. Whether this wording crosses that line needs a person to decide.`);
     }
-    if (byPro.test(text) || proBy.test(text)) {
+    if ((byPro.test(text) || proBy.test(text)) && !re(p.useAdvice).test(text)) {
       c.flag(text, `Claim "${text}" says the food is recommended or approved by doctors or health professionals. Regulation 10(2) says no label shall carry words implying that a food is recommended, prescribed or approved by medical practitioners.`, 'claim wording');
     }
   }

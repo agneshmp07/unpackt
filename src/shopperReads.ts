@@ -24,6 +24,9 @@ export function validBarcode(code: string): boolean {
   return (10 - (sum % 10)) % 10 === check;
 }
 
+/** A 12-digit UPC-A and its 13-digit form with a leading 0 are one barcode. */
+export const storeKey = (code: string) => (code.length === 12 ? `0${code}` : code);
+
 function headers(store: Store): Record<string, string> {
   // New "sb_secret_" keys go in apikey only; a legacy service_role JWT also goes in Authorization.
   const h: Record<string, string> = { apikey: store.key, 'content-type': 'application/json' };
@@ -36,20 +39,21 @@ export async function saveRead(store: Store, code: string, pack: ExtractedPack):
   const res = await (store.fetcher ?? fetch)(`${store.url}/rest/v1/shopper_reads?on_conflict=code`, {
     method: 'POST',
     headers: { ...headers(store), prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ code, pack, updated_at: new Date().toISOString() }),
+    body: JSON.stringify({ code: storeKey(code), pack, updated_at: new Date().toISOString() }),
     signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Supabase save failed: ${res.status} ${await res.text()}`);
 }
 
 /** The saved read for this barcode, or null. A row that no longer fits the pack shape is ignored. */
-export async function findRead(store: Store, code: string): Promise<ExtractedPack | null> {
-  const res = await (store.fetcher ?? fetch)(`${store.url}/rest/v1/shopper_reads?code=eq.${encodeURIComponent(code)}&select=pack`, {
+export async function findRead(store: Store, code: string): Promise<{ pack: ExtractedPack; readOn: string | null } | null> {
+  const res = await (store.fetcher ?? fetch)(`${store.url}/rest/v1/shopper_reads?code=eq.${encodeURIComponent(storeKey(code))}&select=pack,updated_at`, {
     headers: headers(store),
     signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Supabase lookup failed: ${res.status}`);
-  const rows = (await res.json()) as Array<{ pack: unknown }>;
+  // A read with neither table nor ingredients shows nothing, so it never stands in for another record.
+  const rows = (await res.json()) as Array<{ pack: unknown; updated_at?: string }>;
   const parsed = rows[0] ? ExtractedPack.safeParse(rows[0].pack) : null;
-  return parsed?.success ? parsed.data : null;
+  return parsed?.success && (parsed.data.nutrition || parsed.data.ingredients.length > 0) ? { pack: parsed.data, readOn: rows[0]?.updated_at?.slice(0, 10) ?? null } : null;
 }

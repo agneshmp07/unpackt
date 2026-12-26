@@ -235,8 +235,8 @@
       "expectedFlags": []
     },
     {
-      "id": "low-sugar-amended-limit-not-flagged",
-      "description": "'Low Sugar' biscuit at 5.8 g/100 g: under the amended 6 g limit (the old 5 g limit would have been a false flag).",
+      "id": "low-sugar-5g-limit-flagged",
+      "description": "'Low Sugar' biscuit at 5.8 g/100 g: over the 5 g limit of the December 2022 amendment.",
       "pack": {
         "category": "biscuits",
         "claims": [{ "text": "Low Sugar", "location": "front" }],
@@ -244,7 +244,7 @@
         "nutrition": { "basis": "per_100g", "servingSizeG": null, "servingUnit": null, "energyKcal": null, "proteinG": null, "carbsG": null, "sugarsG": 5.8, "addedSugarsG": null, "fatG": null, "satFatG": null, "fibreG": null, "sodiumMg": null },
         "ocrConfidence": 0.95
       },
-      "expectedFlags": []
+      "expectedFlags": [{ "ruleId": "R-NUTRIENT-CLAIM-THRESHOLDS", "claimText": "Low Sugar" }]
     },
     {
       "id": "no-added-sugar-sugar-alcohol-not-flagged",
@@ -819,7 +819,7 @@
     },
     {
       "id": "rich-in-calcium-low-rda",
-      "description": "'Rich in Calcium' milk drink printing 5% RDA per 100 ml (needs 15%): flagged.",
+      "description": "'Rich in Calcium' milk drink printing 5% RDA per 100 ml at 70 kcal, 200 ml serving: short per 100 ml (15%), per 100 kcal (10%) and per serving (30%).",
       "pack": {
         "category": "dairy_drinks",
         "claims": [
@@ -844,7 +844,7 @@
           "basis": "per_100g",
           "servingSizeG": 200,
           "servingUnit": "ml",
-          "energyKcal": null,
+          "energyKcal": 70,
           "proteinG": null,
           "carbsG": null,
           "sugarsG": null,

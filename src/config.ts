@@ -7,8 +7,11 @@ function fromRoot(relPath: string): string {
   return fileURLToPath(new URL(`../${relPath}`, import.meta.url));
 }
 
+const yamlCache = new Map<string, unknown>();
+/** Parsed once: every check reads the same rule files. */
 export function loadYaml<T = unknown>(relPath: string): T {
-  return parse(readFileSync(fromRoot(relPath), 'utf8')) as T;
+  if (!yamlCache.has(relPath)) yamlCache.set(relPath, parse(readFileSync(fromRoot(relPath), 'utf8')));
+  return yamlCache.get(relPath) as T;
 }
 
 export type CategoryStatus = 'demo' | 'planned' | 'unsupported';

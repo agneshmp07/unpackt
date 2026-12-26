@@ -15,6 +15,8 @@ type NutrientField =
   | 'fibreG';
 type State = 'solid' | 'liquid';
 type ByState = { solid?: number; liquid?: number };
+/** Other bases Schedule I allows for a minimum. Meeting any one of them is enough. */
+type Routes = { per100kcal?: number; perServing?: number };
 type Basis = 'per_100g' | 'per_serving';
 
 interface ClaimDef {
@@ -29,9 +31,11 @@ interface ClaimDef {
   unit: string;
   max?: ByState;
   lessThan?: ByState;
-  min?: ByState & { per100kcal?: number };
+  /** "Up to" limit that replaces the others for one food category (trans fat in edible oils and fats). */
+  categoryMax?: Record<string, number>;
+  min?: ByState & Routes;
   /** Minimum as % of RDA, read from the pack's own printed %RDA. */
-  rda?: ByState & { riKey: string; per100kcal?: number };
+  rda?: ByState & Routes & { riKey: string };
   also?: Array<{ nutrient: NutrientField; unit: string; max: ByState }>;
   energyPercent?: { nutrient: NutrientField; percent: number; kcalPerGram: number };
 }
@@ -43,14 +47,16 @@ interface LabOnlyDef {
   condition: string;
   contradictedBy?: string[];
   notContradictedBy?: string[];
+  /** An ingredient name that is about another grain ("jowar atta") or an allergen warning. */
+  notThatGrain?: string;
 }
 
 export interface NutrientClaimsConfig {
   schedule: string;
   claims: ClaimDef[];
   micronutrients: {
-    high: Required<ByState>;
-    source: Required<ByState>;
+    high: Required<ByState> & Routes;
+    source: Required<ByState> & Routes;
     highWords: string;
     highAfter: string;
     sourceWords: string;
@@ -58,7 +64,7 @@ export interface NutrientClaimsConfig {
   };
   healthClaimWords: string;
   labOnly: LabOnlyDef[];
-  comparative: { words: string; nutrients: string; amountStatement: string; macroMinPercent: number; microRDAPercent: number };
+  comparative: { words: string; nutrients: string; amountStatement: string; macroMinPercent: number; microRDAPercent: number; sodiumMinPercent: number; saltMinPercent: number };
   noAddedSugar: {
     patterns: string[];
     sugarIngredients: string[];
@@ -72,7 +78,10 @@ export interface NutrientClaimsConfig {
 
 export const loadNutrientClaims = (): NutrientClaimsConfig => loadYaml<NutrientClaimsConfig>('rules/nutrient_claims.yaml');
 
-const DRINK_CATEGORIES = new Set(['dairy_drinks', 'juices']);
+const DRINK_CATEGORIES = new Set(['dairy_drinks', 'juices', 'soft_drinks']);
+const POWDER_NAME = /\b(powder|pre-?mix|instant|sachets?|granules|concentrate|syrup|squash)\b/i;
+const MIX_NAME = /\b(instant|pre-?mix|(cakes?|pancakes?|waffles?|ice\s*creams?|dosa|idli|dhokla|upma|gulab\s+jamun|soup|dessert|kheer|poha|batter)\s+(\w+\s+)?mix)\b/i;
+const MILK_NAME = /\b(toned|skimmed|slim|cow|buffalo|full\s+cream|standardi[sz]ed|uht)\s+milk\b/i;
 // Foods made up before eating: whether Schedule I applies as sold or as prepared is a legal reading we do not have.
 const PREPARED_BEFORE_EATING: Record<string, string> = {
   protein_powders: 'These figures are for the powder, which is mixed with water or milk before use; whether the Schedule I condition applies to the powder or to the drink as prepared needs a legal reading, so it is not flagged.',
@@ -83,7 +92,23 @@ const PREPARED_BEFORE_EATING: Record<string, string> = {
 
 /** Liquids use the per-100 ml limits. A serving printed in ml, or a drink category, means liquid. */
 export function isLiquid(pack: ExtractedPack): boolean {
-  return pack.nutrition?.servingUnit === 'ml' || DRINK_CATEGORIES.has(pack.category);
+  if (pack.nutrition?.servingUnit === 'ml' || pack.category === 'dairy_drinks' || pack.category === 'juices') return true;
+  const name = pack.productName ?? '';
+  if (pack.nutrition?.servingUnit === 'g' || POWDER_NAME.test(name)) return false;
+  return pack.category === 'soft_drinks' || (pack.category === 'dairy' && MILK_NAME.test(name));
+}
+
+/** Why a failure on this food's figures is reported, not flagged: they describe a food that is made up before eating. */
+function preparedNote(pack: ExtractedPack): string | undefined {
+  const serving = pack.nutrition?.servingSizeG;
+  // A drink whose small serving is printed in grams is a powder or concentrate. A 200 g serving is the drink itself.
+  if (DRINK_CATEGORIES.has(pack.category) && pack.nutrition?.servingUnit === 'g' && (serving == null || serving <= 60)) {
+    return 'These figures are for a powder or concentrate, which is mixed with water before drinking; whether the Schedule I condition applies to it as sold or as prepared needs a legal reading, so it is not flagged.';
+  }
+  if (pack.category === 'tea_coffee' || MIX_NAME.test(pack.productName ?? '')) {
+    return 'These figures are for the product as sold, which is made up with water or milk before use; whether the Schedule I condition applies to it as sold or as prepared needs a legal reading, so it is not flagged.';
+  }
+  return PREPARED_BEFORE_EATING[pack.category];
 }
 
 const NAMES: Record<NutrientField, string> = {
@@ -177,17 +202,26 @@ function reading(pack: ExtractedPack, field: NutrientField): Reading {
   return per100(raw, table.basis, table.servingSizeG);
 }
 
+/** The same printed figure for one serving. */
+function perServing(raw: number, basis: Basis, servingSize: number | null | undefined): Reading {
+  if (basis === 'per_serving') return { ok: true, value: raw, margin: roundingMargin(raw) };
+  if (!servingSize) return { ok: false, reason: 'no serving size is printed' };
+  const factor = servingSize / 100;
+  return { ok: true, value: raw * factor, margin: roundingMargin(raw) * factor };
+}
+
 /** The pack's printed % of RDA on a per-100 basis. No RDA value of our own is ever used. */
-function rdaReading(pack: ExtractedPack, percent: number | null | undefined, basis: Basis | null | undefined, what: string): Reading {
+function rdaReading(pack: ExtractedPack, percent: number | null | undefined, basis: Basis | null | undefined, what: string, scale = per100): Reading {
   if (percent == null) {
     return { ok: false, reason: `the pack does not print ${what} as a % of the RDA, and Schedule I sets this claim as a share of the RDA (we hold no RDA values of our own)` };
   }
   if (!basis) return { ok: false, reason: `the pack does not make clear whether its %RDA for ${what} is per 100 g/ml or per serving` };
-  // A 2000-calorie or "Daily Value" note means the column may be a US Daily Value, not the Indian RDA (a real pack).
-  if (pack.claims.some((c) => /\b2,?000\s*(k?cal|calories)\b|\bdaily\s+values?\b/i.test(c.text))) {
+  // A 2000-calorie or "Daily Value" note may mean a US Daily Value, not the Indian RDA (a real pack). Indian packs must also
+  // print their %RDA on a 2000 kcal basis (Labelling and Display Regulations), so a note that names the RDA is the Indian one.
+  if (pack.claims.some((c) => /\b2,?000\s*(k?cal|calories)\b|\bdaily\s+values?\b/i.test(c.text) && !/\bR\.?D\.?A\b|recommended\s+dietary|\bICMR\b/i.test(c.text))) {
     return { ok: false, reason: `the pack's %RDA column is on a 2000-calorie or Daily Value basis, which may not be the Indian RDA that Schedule I uses` };
   }
-  return per100(percent, basis, pack.nutrition?.servingSizeG);
+  return scale(percent, basis, pack.nutrition?.servingSizeG);
 }
 
 /* ---------- conditions ---------- */
@@ -210,23 +244,24 @@ function maxVerdict(r: Reading, limit: number, unit: string, name: string, per: 
   return { state: 'pass', shown, need };
 }
 
-/** "At least" conditions met by ANY of the alternatives (per 100 g/ml, or per 100 kcal). */
-function minVerdict(r: Reading, e: Reading, base: number | undefined, perKcal: number | undefined, unit: string, name: string, per: string): Verdict {
-  const needs = [base !== undefined ? `${amount(base, unit)} of ${name} per ${per}` : null, perKcal !== undefined ? `${amount(perKcal, unit)} per 100 kcal` : null].filter(Boolean);
-  const need = `at least ${needs.join(', or ')}`;
-  if (!r.ok) return { state: 'unknown', shown: r.reason, need };
-  const shown = `${amount(fmt(r.value), unit)} of ${name} per ${per}`;
-  const alts: Array<{ point: number; best: number } | null> = [];
-  if (base !== undefined) alts.push({ point: r.value, best: r.value + r.margin });
-  if (perKcal !== undefined) {
-    alts.push(e.ok && e.value - e.margin > 0 ? { point: (r.value / e.value) * 100, best: ((r.value + r.margin) / (e.value - e.margin)) * 100 } : null);
-  }
-  const limits = [base, perKcal].filter((x): x is number => x !== undefined);
-  const known = alts.map((a, i) => (a ? { ...a, limit: limits[i]! } : null));
-  if (known.some((a) => a && a.point >= a.limit)) return { state: 'pass', shown, need };
-  if (known.some((a) => a && a.best >= a.limit)) return { state: 'near', shown, need };
-  if (known.some((a) => a === null)) return { state: 'unknown', shown: `${shown}, and the energy needed for the per 100 kcal test is not printed`, need };
-  return { state: 'fail', shown, need };
+/** "At least" conditions, met by ANY of the bases the Schedule allows: per 100 g/ml, per 100 kcal or per serving. */
+function minVerdict(r: Reading, e: Reading, serving: Reading, base: number | undefined, routes: Routes, unit: string, name: string, per: string): Verdict {
+  const kcal: Reading = !r.ok ? r : e.ok && e.value - e.margin > 0
+    ? { ok: true, value: (r.value / e.value) * 100, margin: ((r.value + r.margin) / (e.value - e.margin)) * 100 - (r.value / e.value) * 100 }
+    : { ok: false, reason: 'the energy needed for the per 100 kcal test is not printed' };
+  const all: Array<[number | undefined, Reading, string]> = [[base, r, `per ${per}`], [routes.per100kcal, kcal, 'per 100 kcal'], [routes.perServing, serving, 'per serving']];
+  const tests = all.flatMap(([limit, reading, basis]) => (limit === undefined ? [] : [{ limit, reading, basis }]));
+  const need = `at least ${tests.map((t, i) => `${amount(t.limit, unit)}${i ? '' : ` of ${name}`} ${t.basis}`).join(', or ')}`;
+  const known = tests.flatMap((t) => (t.reading.ok ? [{ ...t, value: t.reading.value, margin: t.reading.margin }] : []));
+  const missing = tests.flatMap((t) => (t.reading.ok ? [] : [t.reading.reason]));
+  const show = (ts: typeof known) => ts.map((t, i) => `${amount(fmt(t.value), unit)}${i ? '' : ` of ${name}`} ${t.basis}`).join(', ');
+  if (!known.length) return { state: 'unknown', shown: missing[0]!, need };
+  const met = known.find((t) => t.value >= t.limit);
+  if (met) return { state: 'pass', shown: show([met]), need };
+  const near = known.find((t) => t.value + t.margin >= t.limit);
+  if (near) return { state: 'near', shown: show([near]), need };
+  if (missing.length) return { state: 'unknown', shown: `${show(known)}, and ${missing[0]}`, need };
+  return { state: 'fail', shown: show(known), need };
 }
 
 function energyVerdict(pack: ExtractedPack, ep: NonNullable<ClaimDef['energyPercent']>): Verdict {
@@ -246,6 +281,8 @@ function energyVerdict(pack: ExtractedPack, ep: NonNullable<ClaimDef['energyPerc
 function defVerdicts(pack: ExtractedPack, def: ClaimDef, state: State, per: string): Verdict[] | null {
   const out: Verdict[] = [];
   const unit = def.unit;
+  const own = def.categoryMax?.[pack.category];
+  if (own !== undefined) return [maxVerdict(reading(pack, def.nutrient), own, unit, NAMES[def.nutrient], per)];
   if (def.max) {
     const limit = def.max[state];
     if (limit === undefined) return null; // the Schedule sets no condition for this state
@@ -256,11 +293,16 @@ function defVerdicts(pack: ExtractedPack, def: ClaimDef, state: State, per: stri
     if (limit === undefined) return null;
     out.push(maxVerdict(reading(pack, def.nutrient), limit, unit, NAMES[def.nutrient], per, true));
   }
-  if (def.min) out.push(minVerdict(reading(pack, def.nutrient), reading(pack, 'energyKcal'), def.min[state], def.min.per100kcal, unit, NAMES[def.nutrient], per));
+  const t = pack.nutrition;
+  const energy = reading(pack, 'energyKcal');
+  if (def.min) {
+    const raw = t?.[def.nutrient];
+    const serving: Reading = t && raw != null ? perServing(raw, t.basis, t.servingSizeG) : { ok: false, reason: 'no figure was read' };
+    out.push(minVerdict(reading(pack, def.nutrient), energy, serving, def.min[state], def.min, unit, NAMES[def.nutrient], per));
+  }
   if (def.rda) {
-    const t = pack.nutrition;
-    const r = rdaReading(pack, t?.percentRI?.[def.rda.riKey], t?.percentRIBasis, NAMES[def.nutrient]);
-    out.push(minVerdict(r, reading(pack, 'energyKcal'), def.rda[state], def.rda.per100kcal, unit, NAMES[def.nutrient], per));
+    const printed = [pack, t?.percentRI?.[def.rda.riKey], t?.percentRIBasis, NAMES[def.nutrient]] as const;
+    out.push(minVerdict(rdaReading(...printed), energy, rdaReading(...printed, perServing), def.rda[state], def.rda, unit, NAMES[def.nutrient], per));
   }
   for (const a of def.also ?? []) {
     const limit = a.max[state];
@@ -380,19 +422,15 @@ function microClaims(text: string, cfg: NutrientClaimsConfig['micronutrients']):
 }
 
 function microVerdict(pack: ExtractedPack, name: string, level: 'high' | 'source', cfg: NutrientClaimsConfig['micronutrients'], state: State, per: string): Verdict {
-  const limit = cfg[level][state];
-  const need = `at least ${limit}% of the RDA of ${display(name)} per ${per}`;
   const item = (pack.nutrition?.micronutrients ?? []).find((m) => {
     const found = microMentions(m.name)[0];
     return found !== undefined && sameMicro(name, found.name);
   });
-  if (!item) return { state: 'unknown', shown: `no ${display(name)} row was read from the nutrition table`, need };
-  const r = rdaReading(pack, item.percentRI, item.percentRIBasis, name);
-  if (!r.ok) return { state: 'unknown', shown: r.reason, need };
-  const shown = `${fmt(r.value)}% of the RDA of ${display(name)} per ${per}, from the pack's printed %RDA`;
-  if (r.value >= limit) return { state: 'pass', shown, need };
-  if (r.value + r.margin >= limit) return { state: 'near', shown, need };
-  return { state: 'fail', shown, need };
+  const none: Reading = { ok: false, reason: `no ${display(name)} row was read from the nutrition table` };
+  // 0% beside a printed amount is a blank or a misread, not a figure (a real pack of dates: potassium 0%).
+  if (item?.percentRI === 0 && item.amount) return { state: 'unknown', shown: `the table prints an amount of ${display(name)} but 0% of the RDA`, need: `at least ${cfg[level][state]}% of the RDA per ${per}` };
+  const read = (scale: typeof per100) => (item ? rdaReading(pack, item.percentRI, item.percentRIBasis, name, scale) : none);
+  return minVerdict(read(per100), reading(pack, 'energyKcal'), read(perServing), cfg[level][state], cfg[level], '% of RDA', display(name), per);
 }
 
 /* ---------- R-NUTRIENT-CLAIM-THRESHOLDS ---------- */
@@ -407,14 +445,13 @@ export function nutrientClaimResults(pack: ExtractedPack, rule: Rule, cfg = load
   const state: State = isLiquid(pack) ? 'liquid' : 'solid';
   const per = state === 'liquid' ? '100 ml' : '100 g';
   // A failure on the figures of a food made up before eating is reported, never flagged.
-  // A drink whose figures are printed per 100 g is a powder or concentrate mixed before drinking.
-  const held = PREPARED_BEFORE_EATING[pack.category] ?? (DRINK_CATEGORIES.has(pack.category) && pack.nutrition?.servingUnit === 'g'
-    ? 'These figures are for a powder or concentrate, which is mixed with water before drinking; whether the Schedule I condition applies to it as sold or as prepared needs a legal reading, so it is not flagged.' : undefined);
+  const held = preparedNote(pack);
 
   for (const claim of pack.claims) {
     const text = claim.text;
     // A US-style disclaimer ("Not a significant source of dietary fiber") is not a claim to be a source.
-    const said = text.replace(/\bnot\s+a\s+significant\s+source\s+of\b[^.;]*/gi, '');
+    // Nor is "Not gluten free" or "Not suitable for a lactose-free diet".
+    const said = text.replace(/\bnot\s+(?:a\s+significant\s+source\s+of\b|suitable\b)[^.;]*/gi, '').replace(/\bnot\s+\w+[\s-]free\b/gi, '');
     for (const def of cfg.claims) {
       const strong = matchesAny(def.patterns, said);
       if (strong && def.standardNames && re(def.standardNames).test(said)) {
@@ -432,9 +469,9 @@ export function nutrientClaimResults(pack: ExtractedPack, rule: Rule, cfg = load
     }
 
     for (const def of cfg.labOnly) {
-      if (!matchesAny(def.patterns, text)) continue;
+      if (!matchesAny(def.patterns, said)) continue;
       const blockers = namesWith(pack, def.contradictedBy ?? []).filter(
-        (i) => !(def.notContradictedBy ?? []).some((w) => i.name.toLowerCase().includes(w)),
+        (i) => !(def.notContradictedBy ?? []).some((w) => i.name.toLowerCase().includes(w)) && !(def.notThatGrain && re(def.notThatGrain).test(i.name)),
       );
       if (blockers.length) {
         c.flag(text, `Claim "${text}" but the ingredient list includes ${list(blockers.map((i) => i.name))}. ${cfg.schedule} allows "${def.label}" only with ${def.condition}.`, 'ingredients');
@@ -458,13 +495,14 @@ export function healthClaimResults(pack: ExtractedPack, rule: Rule, cfg = loadNu
   const state: State = isLiquid(pack) ? 'liquid' : 'solid';
   const per = state === 'liquid' ? '100 ml' : '100 g';
   const where = 'Regulation 7(1)(b) with Schedule I';
+  const held = preparedNote(pack);
   const contentWords = /\b(high|rich|source|contains|provides|low|free|zero|no|without|more|less|reduced|extra|increased)\b/i;
 
   for (const claim of pack.claims) {
     const text = claim.text;
     if (!re(cfg.healthClaimWords).test(text) || contentWords.test(text)) continue;
     for (const m of microMentions(text).filter((x, i, a) => a.findIndex((y) => y.name === x.name) === i)) {
-      settle(c, text, `source of ${display(m.name)}`, where, [microVerdict(pack, m.name, 'source', cfg.micronutrients, state, per)], false);
+      settle(c, text, `source of ${display(m.name)}`, where, [microVerdict(pack, m.name, 'source', cfg.micronutrients, state, per)], false, undefined, held);
     }
     for (const id of ['source-of-protein', 'source-of-fibre']) {
       const def = cfg.claims.find((d) => d.id === id);
@@ -472,7 +510,7 @@ export function healthClaimResults(pack: ExtractedPack, rule: Rule, cfg = loadNu
       if (!def || !named) continue;
       const verdicts = defVerdicts(pack, def, state, per);
       // Whether fibre has an RDA under ICMR was not checked, so a fibre shortfall is reported, not flagged.
-      if (verdicts) settle(c, text, def.label, where, verdicts, id === 'source-of-fibre');
+      if (verdicts) settle(c, text, def.label, where, verdicts, id === 'source-of-fibre', undefined, held);
     }
   }
   return c.out;
@@ -502,11 +540,14 @@ export function comparativeResults(pack: ExtractedPack, rule: Rule, cfg = loadNu
     const stated = re(`(\\d+(?:\\.\\d+)?)\\s*%\\s*(?:${k.words})`).exec(text) ?? /\bby\s+(?:up\s*to\s+)?(\d+(?:\.\d+)?)\s*%/i.exec(text);
     const pct = stated ? Number(stated[1]) : null;
 
-    if (pct !== null && !micro && !sodium && pct < k.macroMinPercent) {
-      c.flag(text, `Claim "${text}" states a ${pct}% difference. Regulation 5(4)(a) allows a comparative claim about energy or a nutrient only when the difference is at least ${k.macroMinPercent}%.`, 'claim wording');
+    // 5(4)(c): sodium or salt needs 25%, or 10% when the food is itself salt.
+    const isSalt = /\bsalt\b|\bnamak\b/i.test(pack.productName ?? '') || /\bsalt\b/i.test(pack.ingredients[0]?.name ?? '');
+    const least = sodium ? (isSalt ? k.saltMinPercent : k.sodiumMinPercent) : k.macroMinPercent;
+    if (pct !== null && !micro && pct < least) {
+      c.flag(text, `Claim "${text}" states a ${pct}% difference. Regulation 5(4)(${sodium ? 'c' : 'a'}) allows a comparative claim about ${sodium ? 'sodium or salt' : 'energy or a nutrient'} only when the difference is at least ${least}%.`, 'claim wording');
       continue;
     }
-    const minimum = micro ? `${k.microRDAPercent}% of the RDA per 100 g or 100 ml` : `${k.macroMinPercent}%`;
+    const minimum = micro ? `${k.microRDAPercent}% of the RDA per 100 g or 100 ml` : `${least}%`;
     c.unsettled(
       text,
       `"${text}" compares this food with another. Regulation 5(4) needs a difference of at least ${minimum}, and 5(5) needs the compared food and the size of the difference printed next to the claim. ${

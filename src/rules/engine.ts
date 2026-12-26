@@ -111,19 +111,22 @@ function percentMatches(pack: ExtractedPack, aliases: Record<string, string[]>):
     const parsed = parsePercentClaim(claim.text);
     // "100% veg" says the food is vegetarian; it is not an amount of an ingredient ("vegetable fat"). "24% protein" is the
     // nutrient in the food, not the share of a protein ingredient; "100% whole grain" is the whole grain stamp.
-    if (!parsed || /^((pure\s+)?(veg|vegetarian|vegan)|protein|fib(re|er)|whole\s+grains?)$/.test(parsed.subject)) continue;
+    if (!parsed || /^((pure\s+)?(veg|vegetarian|vegan)|protein|fib(re|er)|whole\s+grains?)$|^(extra|more|less|off|free)\b/.test(parsed.subject)) continue;
     const terms = aliases[parsed.subject] ?? [parsed.subject];
-    const match = pack.ingredients.find(
+    // All matching ingredients count: "70% Cocoa" is cocoa mass 50% plus cocoa butter 20%.
+    const matches = pack.ingredients.filter(
       (ing) => ing.declaredPercent !== null && terms.some((term) => ing.name.toLowerCase().includes(term)),
     );
-    if (!match || match.declaredPercent === null) continue;
+    if (!matches.length) continue;
+    const declared = Math.round(matches.reduce((s, i) => s + i.declaredPercent!, 0) * 1000) / 1000;
+    const best = matches.find((i) => i.declaredPercent! >= parsed.percent);
     out.push({
       claimText: claim.text,
       percent: parsed.percent,
       subject: parsed.subject,
-      ingredientName: match.name,
-      declared: match.declaredPercent,
-      verdict: CONCENTRATE.test(match.name) ? 'concentrate' : percentVerdict(match.declaredPercent, parsed.percent),
+      ingredientName: best?.name ?? matches.map((i) => i.name).join(' + '),
+      declared: best?.declaredPercent ?? declared,
+      verdict: matches.some((i) => CONCENTRATE.test(i.name)) ? 'concentrate' : percentVerdict(declared, parsed.percent),
     });
   }
   return out;

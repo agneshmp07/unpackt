@@ -41,7 +41,8 @@ export function fruitDrinkResults(pack: ExtractedPack, rule: Rule): Results {
     return out;
   }
   const total = Math.round(fruit.reduce((s, i) => s + i.declaredPercent!, 0) * 1000) / 1000;
-  const lime = fruit.some((i) => LIME_LEMON.test(i.name));
+  // A dash of lemon does not make a mango drink a lemon drink.
+  const lime = LIME_LEMON.test(named) || fruit.every((i) => LIME_LEMON.test(i.name));
   // 2.3.10(2)(ii) and 2.3.30(2)(ii): not less than 5% for lime or lemon, 10% for other fruit.
   const minimum = lime ? 5 : 10;
   const listed = fruit.map((i) => `"${i.name}" ${i.declaredPercent}%`).join(', ');

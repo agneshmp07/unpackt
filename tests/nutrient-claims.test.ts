@@ -53,8 +53,9 @@ describe('nutrient content claims (Schedule I)', () => {
     expect(result(pack(['Low Fat'], { fatG: 3 }))).toEqual({ flags: [], notSettled: [], passed: ['Low Fat'] });
   });
 
-  it('uses the amended 6 g limit for "low sugar" on solids', () => {
-    expect(result(pack(['Low Sugar'], { sugarsG: 5.8 })).passed).toEqual(['Low Sugar']);
+  it('uses the 5 g limit for "low sugar" on solids (December 2022 amendment)', () => {
+    expect(result(pack(['Low Sugar'], { sugarsG: 5 })).passed).toEqual(['Low Sugar']);
+    expect(result(pack(['Low Sugar'], { sugarsG: 5.47 })).flags).toEqual(['Low Sugar']);
   });
 
   it('does not settle a per-serving figure whose rounding reaches across the limit', () => {
@@ -137,7 +138,7 @@ describe('Schedule I rows added from the text: trans fat, cholesterol, protein, 
   });
 
   it('checks each vitamin or mineral named after "rich in" or "source of"', () => {
-    const t = { micronutrients: [
+    const t = { energyKcal: 120, servingSizeG: 100, micronutrients: [
       { name: 'Calcium', amount: 120, unit: 'mg', percentRI: 15, percentRIBasis: 'per_100g' as const },
       { name: 'Vitamin D3', amount: 1, unit: 'mcg', percentRI: 10, percentRIBasis: 'per_100g' as const },
     ] };
@@ -180,7 +181,7 @@ describe('claims that need a lab figure', () => {
 });
 
 describe('health claims need the nutrient at "source" level (regulation 7(1)(b))', () => {
-  const t = { micronutrients: [{ name: 'Calcium', amount: 40, unit: 'mg', percentRI: 5, percentRIBasis: 'per_100g' as const }] };
+  const t = { energyKcal: 400, servingSizeG: 30, micronutrients: [{ name: 'Calcium', amount: 40, unit: 'mg', percentRI: 5, percentRIBasis: 'per_100g' as const }] };
   it('flags a calcium health claim when the pack\'s own %RDA is below "source"', () => {
     const flags = evaluatePack(pack(['Calcium helps build strong bones'], t));
     expect(flags.map((f) => f.ruleId)).toEqual(['R-HEALTH-CLAIM-SOURCE']);
@@ -199,8 +200,13 @@ describe('comparative claims (regulation 5(4), 5(5))', () => {
   it('reports a difference that can only be checked against the compared food', () => {
     expect(result(pack(['30% less sugar than regular'], { sugarsG: 20 })).notSettled).toEqual(['30% less sugar than regular']);
     expect(result(pack(['Reduced fat'], { fatG: 10 })).notSettled).toEqual(['Reduced fat']);
-    // Micronutrients and sodium use a different test, so a small stated % is reported, not flagged.
-    expect(result(pack(['20% more calcium', '20% less salt'], null)).flags).toEqual([]);
+    // Micronutrients use a different test, so a small stated % is reported, not flagged.
+    expect(result(pack(['20% more calcium'], null)).flags).toEqual([]);
+  });
+  it('needs 25% for sodium, or 10% when the food is itself salt (regulation 5(4)(c))', () => {
+    expect(result(pack(['20% less salt'], null)).flags).toEqual(['20% less salt']);
+    expect(result(pack(['25% less sodium'], null)).flags).toEqual([]);
+    expect(result(pack(['15% less sodium'], null, { ingredients: ['Iodised Salt'] })).flags).toEqual([]);
   });
   it('ignores amount statements that only look comparative', () => {
     expect(result(pack(['Less than 1 g sugar per serve'], { sugarsG: 3 }))).toEqual({ flags: [], notSettled: [], passed: [] });
@@ -319,10 +325,47 @@ describe('real protein powder labels', () => {
 });
 
 describe('a %RDA column on a 2000-calorie basis (a real pack)', () => {
-  const t = { energyKcal: 400, percentRI: { protein: 3 }, percentRIBasis: 'per_100g' as const };
-  it('flags a short protein %RDA, but only reports it when the pack says 2000 kcal or Daily Value', () => {
+  const t = { energyKcal: 400, servingSizeG: 30, percentRI: { protein: 3 }, percentRIBasis: 'per_100g' as const };
+  it('flags a short protein %RDA, but only reports it when the column may be a US Daily Value', () => {
     expect(result(pack(['High Protein'], t)).flags).toEqual(['High Protein']);
-    const said = pack(['High Protein', '#RDA is calculated on the basis of 2000kcal energy requirements'], t);
+    const said = pack(['High Protein', 'Percent Daily Values are based on a 2,000 calorie diet'], t);
     expect(result(said).flags).toEqual([]);
+    // Indian packs must print their %RDA on a 2000 kcal basis, so a note naming the RDA changes nothing.
+    expect(result(pack(['High Protein', '#RDA is calculated on the basis of 2000kcal energy requirements'], t)).flags).toEqual(['High Protein']);
+  });
+});
+
+describe('Schedule I routes and limits as amended in December 2022', () => {
+  const calcium = (percentRI: number, over: Partial<NutritionPanel>) => ({ micronutrients: [{ name: 'Calcium', amount: 100, unit: 'mg', percentRI, percentRIBasis: over.basis ?? 'per_100g' as const }], ...over });
+  it('accepts a vitamin, mineral or protein claim met per serving or per 100 kcal', () => {
+    // A real lassi: 10% per 150 ml serving, 113 kcal. Short per 100 ml and per serving, enough per 100 kcal.
+    expect(result(pack(['Source of calcium'], calcium(10, { basis: 'per_serving', servingSizeG: 150, servingUnit: 'ml', energyKcal: 113 }), { category: 'dairy_drinks' })).flags).toEqual([]);
+    expect(result(pack(['Source of calcium'], calcium(16, { basis: 'per_serving', servingSizeG: 250, servingUnit: 'ml', energyKcal: 400 }), { category: 'juices' })).passed).toEqual(['Source of calcium']);
+    expect(result(pack(['High protein'], { basis: 'per_serving', servingSizeG: 200, energyKcal: 500, percentRI: { protein: 22 }, percentRIBasis: 'per_serving' })).passed).toEqual(['High protein']);
+    expect(result(pack(['Source of calcium'], calcium(4, { servingSizeG: 30, energyKcal: 400 }))).flags).toEqual(['Source of calcium']);
+  });
+  it('allows edible oils 1 g of trans fat per 100 g, other foods under 0.2 g', () => {
+    const oil = (transFatG: number, category: string) => result(pack(['Trans Fat Free'], { transFatG }, { category }));
+    expect(oil(1, 'oils_ghee').passed).toEqual(['Trans Fat Free']);
+    expect(oil(2, 'oils_ghee').flags).toEqual(['Trans Fat Free']);
+    expect(oil(1, 'biscuits').flags).toEqual(['Trans Fat Free']);
+  });
+  it('does not flag gluten free on jowar atta or rice rava, only on wheat', () => {
+    const g = (i: string) => result(pack(['Gluten Free'], null, { category: 'flours', ingredients: [i] })).flags.length;
+    expect(['Jowar atta', 'Rice rava', 'Packed in a facility that also handles wheat', 'Atta', 'Multigrain atta (wheat, jowar)'].map(g)).toEqual([0, 0, 0, 1, 1]);
+  });
+  it('reads a "not" before the claim', () => {
+    expect(result(pack(['Not gluten free', 'Not suitable for a lactose-free diet'], null, { ingredients: ['Wheat flour', 'Lactose'] })).flags).toEqual([]);
+  });
+  it('checks a ready-to-drink pack sold in grams, and reports a powder', () => {
+    const shake = (servingSizeG: number) => result(pack(['Sugar free'], { sugarsG: 9, servingSizeG, servingUnit: 'g' }, { category: 'dairy_drinks' })).flags;
+    expect(shake(200)).toEqual(['Sugar free']);
+    expect(shake(25)).toEqual([]);
+  });
+  it('uses the per 100 ml limits for soft drinks and milk', () => {
+    expect(result(pack(['Low calorie'], { energyKcal: 35 }, { category: 'soft_drinks' })).flags).toEqual(['Low calorie']);
+  });
+  it('does not count a sugar substitute or a "contains lactose" note as added sugar (a real oat drink)', () => {
+    expect(result(pack(['No Added Sugar'], null, { ingredients: ['Sugar Substitute (Erythritol, Maltitol)', 'Milk (contains lactose)'] })).flags).toEqual([]);
   });
 });

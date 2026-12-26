@@ -134,6 +134,9 @@ export function buildGeminiRequest(image: ImageInput): unknown {
   };
 }
 
+/** Two reads must fit in the 60 s the site's function may run (vercel.json). */
+const READ_TIMEOUT_MS = 28_000;
+
 /** Calls the Anthropic Messages API. Uses ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN). */
 export const anthropicSender: Sender = async (image) => {
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -151,6 +154,7 @@ export const anthropicSender: Sender = async (image) => {
     method: 'POST',
     headers,
     body: JSON.stringify(buildAnthropicRequest(image)),
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`The Anthropic API returned HTTP ${res.status}.`);
   const json = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
@@ -169,6 +173,7 @@ export const geminiSender: Sender = async (image) => {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(buildGeminiRequest(image)),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
     },
   );
   if (!res.ok) throw new Error(`The Gemini API returned HTTP ${res.status}.`);

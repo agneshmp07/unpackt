@@ -34,6 +34,7 @@ export interface PipelineDeps {
 
 export async function runPipeline(input: PipelineInput, deps: PipelineDeps = {}): Promise<PipelineResult> {
   let pack: ExtractedPack;
+  let mixed = false;
   // Each photo's longest side and what its read supplied, to check a flag's figures came from a photo big enough.
   const reads: Array<{ edge: number | null; nutrition: boolean; ingredients: boolean }> = [];
   try {
@@ -61,6 +62,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps = {})
         reads.push({ edge: size && Math.max(size.width, size.height), nutrition: result.pack.nutrition !== null, ingredients: result.pack.ingredients.length > 0 });
       }
       pack = mergePacks(packs);
+      mixed = differentProducts(packs);
     } else {
       return { status: 'invalid', reason: 'Send one or more photos, or a pack JSON.' };
     }
@@ -71,6 +73,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps = {})
 
   const report = auditPack(pack);
   holdFlagsFromSmallPhotos(report, reads);
+  if (mixed) holdFlags(report, 'the photos show different product names, so they may be of two different packs. Check them again with photos of one pack.');
   if (input.images && input.pack === undefined && report.flags.length > 0) {
     await confirmFlagsWithSecondRead(report, input.images, deps.send);
   }
@@ -78,6 +81,21 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps = {})
   const fromPhotos = input.pack === undefined;
   if (fromPhotos && report.flags.length > 0) (deps.log ?? appendFlagLog)(report);
   return { status: 'done', report, pack };
+}
+
+/** Two photos that each name a product, with no word in common (a real case: front of one product, back of another). */
+function differentProducts(packs: ExtractedPack[]): boolean {
+  const names = packs.map((p): string[] => (p.productName ?? '').toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []).filter((w) => w.length > 0);
+  return names.some((a, i) => names.slice(i + 1).some((b) => !a.some((w) => b.includes(w))));
+}
+
+/** Reports flags that rest on a table or ingredient list instead of raising them. */
+function holdFlags(report: AuditReport, why: string): void {
+  report.flags = report.flags.filter((f) => {
+    if (f.against === 'claim wording') return true;
+    report.notSettled.push({ ruleId: f.ruleId, claimText: f.claimText, evidence: `${f.evidence} But ${why}` });
+    return false;
+  });
 }
 
 /**
@@ -119,7 +137,8 @@ async function confirmFlagsWithSecondRead(report: AuditReport, images: PhotoInpu
       confirmed = new Set(again.flags.map(flagKey));
     }
   } catch (err) {
-    if (!(err instanceof MergeConflictError)) throw err;
+    // The first read is already paid for: keep its result and leave the flags unconfirmed.
+    if (!(err instanceof MergeConflictError)) console.error('Second read failed:', err);
   }
   report.flags = report.flags.filter((f) => {
     if (confirmed?.has(flagKey(f))) return true;
