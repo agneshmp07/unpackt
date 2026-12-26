@@ -450,11 +450,12 @@
         emptyRecord: 'This record has no nutrition table or ingredient list yet. Try another result, or take photos of the pack.',
         offNote: 'These details were typed in by Open Food Facts volunteers, so they may not match the pack in your hand. To check your own pack, take photos of it.',
         offLink: 'See the record on Open Food Facts',
-        shareOk: 'Share this read so others who search this barcode can see it. Only what is read from the pack is saved, never your photos.',
+        shareOk: 'Share this read so others who search this barcode can see it. We save what is read from the pack and a scrambled code that tells two shoppers apart, never your photos.',
         shareCodeLabel: 'Barcode number (the digits under the bars)',
         shareFound: 'Read from your photo. Check it matches the pack.', shareType: 'Type the 8 or 13 digits printed under the bars.',
         shareBad: 'That barcode number does not look right, so this read will not be saved. Check the digits.',
-        savedNote: 'Thank you. This read is now saved under its barcode, so the next person who searches it will see it.',
+        savedNote: 'Thank you. This product is saved under its barcode, so anyone who searches it can see it.',
+        waitingNote: 'Thank you. Your read is waiting. Others will see it once a second shopper\'s photos agree, or a person has checked it.',
         saveFailed: 'Your read could not be saved for others this time. Your result below is not affected.',
         shopperNote: 'These details were read by our photo reader from photos of this pack, and nobody has checked them yet. To check your own pack, take photos of it.',
         fromShopper: 'From a saved photo read',
@@ -561,11 +562,12 @@
         emptyRecord: 'इस रिकॉर्ड में अभी पोषण तालिका या सामग्री सूची नहीं है। कोई दूसरा नतीजा चुनें, या पैक की फ़ोटो लें।',
         offNote: 'यह जानकारी Open Food Facts के स्वयंसेवकों ने भरी है, इसलिए हो सकता है यह आपके हाथ वाले पैक से मेल न खाए। अपना पैक जाँचने के लिए उसकी फ़ोटो लें।',
         offLink: 'Open Food Facts पर रिकॉर्ड देखें',
-        shareOk: 'यह जानकारी साझा करें, ताकि यह बारकोड खोजने वाले दूसरे लोग इसे देख सकें। सिर्फ़ पैक से पढ़ी गई जानकारी सहेजी जाती है, आपकी फ़ोटो कभी नहीं।',
+        shareOk: 'यह जानकारी साझा करें, ताकि यह बारकोड खोजने वाले दूसरे लोग इसे देख सकें। पैक से पढ़ी गई जानकारी और दो खरीदारों को अलग पहचानने वाला एक गुप्त कोड सहेजा जाता है, आपकी फ़ोटो कभी नहीं।',
         shareCodeLabel: 'बारकोड नंबर (धारियों के नीचे छपे अंक)',
         shareFound: 'आपकी फ़ोटो से पढ़ा गया। देख लें कि यह पैक से मेल खाता है।', shareType: 'धारियों के नीचे छपे 8 या 13 अंक लिखें।',
         shareBad: 'यह बारकोड नंबर सही नहीं लगता, इसलिए यह जानकारी सहेजी नहीं जाएगी। अंक जाँचें।',
-        savedNote: 'धन्यवाद। यह जानकारी अब इसके बारकोड के साथ सहेज ली गई है, ताकि इसे खोजने वाले अगले व्यक्ति को यह दिखे।',
+        savedNote: 'धन्यवाद। यह उत्पाद अपने बारकोड के साथ सहेजा हुआ है, ताकि इसे खोजने वाला कोई भी इसे देख सके।',
+        waitingNote: 'धन्यवाद। आपकी जानकारी अभी जाँच के इंतज़ार में है। जब किसी दूसरे खरीदार की फ़ोटो इससे मेल खाएगी, या कोई व्यक्ति इसे जाँच लेगा, तब यह दूसरों को दिखेगी।',
         saveFailed: 'इस बार आपकी जानकारी दूसरों के लिए सहेजी नहीं जा सकी। नीचे दिया आपका नतीजा इससे प्रभावित नहीं है।',
         shopperNote: 'यह जानकारी हमारे फ़ोटो रीडर ने इस पैक की फ़ोटो से पढ़ी है, और अभी किसी ने इसे जाँचा नहीं है। अपना पैक जाँचने के लिए उसकी फ़ोटो लें।',
         fromShopper: 'सहेजी गई फ़ोटो रीडिंग से',
@@ -645,7 +647,7 @@
     let photos = []; // { blob, url, name, edge }: bytes are copied in when added, so a moved or cloud-only file can't break the check later
     // Set when the result came from a product search: { code }. Its data is a volunteer record, not the shopper's pack.
     let fromSearch = null;
-    let savedRead = null; // 'saved' or 'failed' when the shopper asked to share the last photo read
+    let savedRead = null; // 'public', 'waiting' or 'failed' when the shopper asked to share the last photo read
     let lastReport = null;
     let lastProblem = null; // redraws the problem screen after a language switch
     let isSample = false;
@@ -896,7 +898,7 @@
       startLoading(fromPhotos);
       try {
         const data = await audit(body);
-        savedRead = body.share && data.status === 'done' ? (data.saved ? 'saved' : 'failed') : null;
+        savedRead = body.share && data.status === 'done' ? (data.saved ?? 'failed') : null;
         if (mine === flight) handle(data);
       } catch (err) {
         if (mine === flight) problem(() => ({ title: t('netTitle'), text: t('netText'), action: [t('tryAgain'), backToScan] }));
@@ -1107,7 +1109,7 @@
 
       const off = $('offNote');
       off.hidden = !fromSearch && !savedRead;
-      if (!fromSearch && savedRead) off.textContent = t(savedRead === 'saved' ? 'savedNote' : 'saveFailed');
+      if (!fromSearch && savedRead) off.textContent = t({ public: 'savedNote', waiting: 'waitingNote' }[savedRead] ?? 'saveFailed');
       else if (fromSearch) {
         off.replaceChildren(el('span', { text: `${fromSearch.source === 'shopper' ? `${t('shopperNote')}${fromSearch.readOn ? ` (${fromSearch.readOn})` : ''}` : t('offNote')} ` }),
           el('a', { text: t('offLink'), attrs: { href: `https://world.openfoodfacts.org/product/${encodeURIComponent(fromSearch.code)}`, target: '_blank', rel: 'noopener' } }));

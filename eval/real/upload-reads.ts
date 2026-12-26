@@ -66,9 +66,19 @@ if (process.argv.includes('--go')) {
     const res = await fetch(`${store.url}/rest/v1/shopper_reads?${query}`, { ...init, headers: h });
     if (!res.ok) throw new Error(`${init.method} failed: ${res.status} ${await res.text()}`);
   };
-  for (let i = 0; i < rows.length; i += 200) {
-    await call('on_conflict=code', { method: 'POST', body: JSON.stringify(rows.slice(i, i + 200)) });
-    console.log(`${Math.min(i + 200, rows.length)}/${rows.length}`);
+  // Reads that came from shoppers are newer than the photo run's: never replaced or removed here.
+  const theirs = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const res = await fetch(`${store.url}/rest/v1/shopper_reads?source=neq.run&select=code&order=code&limit=1000&offset=${from}`, { headers: h });
+    if (!res.ok) throw new Error(`Reading shoppers' codes failed: ${res.status} ${await res.text()}`);
+    const page = (await res.json()) as Array<{ code: string }>;
+    page.forEach((r) => theirs.add(r.code));
+    if (page.length < 1000) break;
   }
-  for (let i = 0; i < remove.length; i += 200) await call(`code=in.(${remove.slice(i, i + 200).join(',')})`, { method: 'DELETE' });
+  const mine = rows.filter((r) => !theirs.has(r.code));
+  for (let i = 0; i < mine.length; i += 200) {
+    await call('on_conflict=code', { method: 'POST', body: JSON.stringify(mine.slice(i, i + 200)) });
+    console.log(`${Math.min(i + 200, mine.length)}/${mine.length}`);
+  }
+  for (let i = 0; i < remove.length; i += 200) await call(`source=eq.run&code=in.(${remove.slice(i, i + 200).join(',')})`, { method: 'DELETE' });
 }

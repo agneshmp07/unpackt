@@ -87,7 +87,7 @@ export async function runPipeline(input: PipelineInput, deps: PipelineDeps = {})
 const FOOD_WORDS = new Set('the and with milk biscuit biscuits cookie cookies chips juice drink noodles chocolate atta flour oil ghee tea coffee bread masala namkeen snack snacks powder butter cheese paneer curd salt sugar rice wheat oats fresh pure natural original classic premium flavour flavoured'.split(' '));
 
 /** Two photos that each name a product, with no word in common (a real case: front of one product, back of another). */
-function differentProducts(packs: ExtractedPack[]): boolean {
+export function differentProducts(packs: ExtractedPack[]): boolean {
   const names = packs.map((p): string[] => (p.productName ?? '').toLowerCase().match(/[\p{L}\p{M}\p{N}]{3,}/gu) ?? []).map((w) => w.filter((x) => !FOOD_WORDS.has(x))).filter((w) => w.length > 0);
   return names.some((a, i) => names.slice(i + 1).some((b) => !a.some((w) => b.includes(w))));
 }

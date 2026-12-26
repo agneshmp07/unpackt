@@ -4,13 +4,13 @@ import { ExtractedPack, type Claim, type IngredientEntry, type NutritionPanel } 
 export class MergeConflictError extends Error {}
 
 /** A table with at least this many printed values counts as a full nutrition table. */
-const FULL_TABLE_MIN_VALUES = 5;
+export const FULL_TABLE_MIN_VALUES = 5;
 const VALUE_KEYS = ['energyKcal', 'proteinG', 'carbsG', 'sugarsG', 'addedSugarsG', 'fatG', 'satFatG', 'fibreG', 'sodiumMg', 'transFatG', 'cholesterolMg'] as const;
 type ValueKey = (typeof VALUE_KEYS)[number];
 /** Packs round derived columns (per serving from per 100 g) on their own; allow this much on top of print rounding. */
 const DERIVED_ROUNDING = 0.03;
 
-function countNutrients(n: NutritionPanel): number {
+export function countNutrients(n: NutritionPanel): number {
   return VALUE_KEYS.filter((k) => n[k] != null).length;
 }
 

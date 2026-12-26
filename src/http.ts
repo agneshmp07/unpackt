@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { runPipeline, MAX_PHOTOS } from './pipeline.js';
 import { MAX_IMAGE_BYTES } from './extract/extractPack.js';
 import { productPack, searchProducts } from './off.js';
-import { findRead, saveRead, validBarcode, type Store } from './shopperReads.js';
+import { findRead, submitRead, validBarcode, type Store } from './shopperReads.js';
 
 /** Limits on a pack sent as JSON. The largest of 14,048 real reads is under 10 KB. */
 const MAX_PACK_BYTES = 64 * 1024;
@@ -114,11 +114,10 @@ export function createAuditHandler(opts: HandlerOptions) {
       if (result.status !== 'done') return send(res, 422, result);
       // Only fresh photo reads are saved: a pack sent as JSON never went through the photo reader.
       const code = typeof body.share === 'string' ? body.share.trim() : '';
-      let saved = false;
+      let saved: 'public' | 'waiting' | null = null;
       if (opts.store && images.length > 0 && validBarcode(code)) {
         try {
-          await saveRead(opts.store, code, result.pack);
-          saved = true;
+          saved = await submitRead(opts.store, code, result.pack, clientKey(req));
         } catch (err) {
           console.error('Saving the read failed:', err); // the shopper still gets their result
         }

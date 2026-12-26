@@ -16,7 +16,8 @@ describe('hourlyLimiter', () => {
 });
 
 import { createSearchHandler } from '../src/http';
-import { findRead, saveRead, validBarcode } from '../src/shopperReads';
+import { ExtractedPack } from '../src/schema';
+import { findRead, submitRead, validBarcode } from '../src/shopperReads';
 
 const savedPack = { productName: 'Saved noodles', category: 'noodles', claims: [], ingredients: [{ name: 'wheat flour', declaredPercent: null, order: 0 }], nutrition: null, ocrConfidence: 0.9 };
 
@@ -31,19 +32,71 @@ describe('shopper reads', () => {
     expect(['4006381333932', '12345', '40063813339310', 'abcdefgh'].map(validBarcode)).toEqual([false, false, false, false]);
   });
 
-  it('saves by barcode with an upsert and reads the pack back', async () => {
-    const calls: Array<{ url: string; init: any }> = [];
-    const fetcher = (async (url: string, init: any) => {
-      calls.push({ url, init });
-      return new Response(init?.method === 'POST' ? '' : JSON.stringify([{ pack: savedPack }]), { status: init?.method === 'POST' ? 201 : 200 });
-    }) as any;
-    const store = { url: 'https://x.supabase.co', key: 'sb_secret_test', fetcher };
-    await saveRead(store, '4006381333931', savedPack as any);
-    expect(calls[0]!.url).toBe('https://x.supabase.co/rest/v1/shopper_reads?on_conflict=code');
-    expect(calls[0]!.init.headers.prefer).toContain('merge-duplicates');
-    expect('authorization' in calls[0]!.init.headers).toBe(false); // new-style keys go in apikey only
-    expect(JSON.parse(calls[0]!.init.body).code).toBe('4006381333931');
-    expect((await findRead(store, '4006381333931'))?.pack.productName).toBe('Saved noodles');
+  describe('filing a scan', () => {
+    const code = '4006381333931';
+    const none = { energyKcal: null, proteinG: null, carbsG: null, sugarsG: null, addedSugarsG: null, fatG: null, satFatG: null, fibreG: null, sodiumMg: null };
+    const good = ExtractedPack.parse({ ...savedPack, productName: 'Zesty noodles', nutrition: { ...none, basis: 'per_100g', servingSizeG: null, energyKcal: 400, proteinG: 10, carbsG: 60, sugarsG: 5, fatG: 12, sodiumMg: 300 } });
+    const flagged = ExtractedPack.parse({ ...good, claims: [{ text: 'No added sugar', location: 'front' }], ingredients: [{ name: 'Sugar', declaredPercent: null, order: 0 }] });
+    /** Both tables in memory, behind the same REST calls the real ones get. */
+    function memory() {
+      const pub: any[] = [];
+      let waiting: any[] = [];
+      const keys: string[] = [];
+      const fetcher = (async (url: string, init: any = {}) => {
+        const u = new URL(url);
+        keys.push(Object.keys(init.headers).join());
+        const isPublic = u.pathname.endsWith('/shopper_reads');
+        const row = init.body && JSON.parse(init.body);
+        if (init.method === 'DELETE') waiting = [];
+        else if (isPublic && row) pub.push(row);
+        else if (row) waiting = [...waiting.filter((w) => w.shopper !== row.shopper), row];
+        else return new Response(JSON.stringify(isPublic ? pub : waiting.filter((w) => `neq.${w.shopper}` !== u.searchParams.get('shopper') && w.flags === '')));
+        return new Response(null, { status: 201 });
+      }) as any;
+      return { store: { url: 'https://x.supabase.co', key: 'sb_secret_test', fetcher }, pub, waiting: () => waiting, keys };
+    }
+
+    it('shows a scan to others only when a second shopper agrees', async () => {
+      const m = memory();
+      expect(await submitRead(m.store, code, good, '1.1.1.1')).toBe('waiting');
+      expect(await submitRead(m.store, code, good, '1.1.1.1')).toBe('waiting'); // the same person twice is still one
+      expect([m.pub.length, m.waiting().length]).toEqual([0, 1]);
+      expect(JSON.stringify(m.waiting())).not.toContain('1.1.1.1');
+      expect(await submitRead(m.store, code, good, '2.2.2.2')).toBe('public');
+      expect([m.pub.length, m.waiting().length, m.pub[0].source]).toEqual([1, 0, 'agreed']);
+      expect((await findRead(m.store, code))?.pack.productName).toBe('Zesty noodles');
+      expect(m.keys.join()).not.toContain('authorization'); // new-style keys go in apikey only
+    });
+    it('keeps a scan with a flag waiting for a person, however many agree', async () => {
+      const m = memory();
+      for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) expect(await submitRead(m.store, code, flagged, ip)).toBe('waiting');
+      expect(m.pub).toEqual([]);
+      expect(m.waiting()[0].flags).not.toBe('');
+    });
+    it('does not match a different figure or product, and never replaces a public read', async () => {
+      const m = memory();
+      await submitRead(m.store, code, good, '1.1.1.1');
+      expect(await submitRead(m.store, code, { ...good, nutrition: { ...good.nutrition!, sugarsG: 25 } }, '2.2.2.2')).toBe('waiting');
+      expect(await submitRead(m.store, code, { ...good, productName: 'Other brand' }, '3.3.3.3')).toBe('waiting');
+      expect(m.pub).toEqual([]);
+      m.pub.push({ pack: good });
+      expect(await submitRead(m.store, code, { ...good, nutrition: { ...good.nutrition!, sugarsG: 25 } }, '4.4.4.4')).toBe('waiting');
+      expect([m.pub.length, m.pub[0].pack.nutrition.sugarsG]).toEqual([1, 5]);
+    });
+    it('does not keep a scan with no name, list or proper table', async () => {
+      const m = memory();
+      for (const part of [{ productName: null }, { ingredients: [] }, { nutrition: null }, { nutrition: { ...good.nutrition!, ...none, energyKcal: 400 } }]) {
+        expect(await submitRead(m.store, code, ExtractedPack.parse({ ...good, ...part }), '1.1.1.1')).toBeNull();
+      }
+      expect(m.waiting()).toEqual([]);
+    });
+    it('hides a read no person approved if a later rule change flags it', async () => {
+      const m = memory();
+      m.pub.push({ pack: flagged, source: 'agreed' });
+      expect(await findRead(m.store, code)).toBeNull();
+      m.pub[0].source = 'approved';
+      expect((await findRead(m.store, code))?.pack.productName).toBe('Zesty noodles');
+    });
   });
 
   it('search falls back to a saved read when Open Food Facts has no record, and labels its source', async () => {
