@@ -178,6 +178,10 @@ export const geminiSender: Sender = async (image) => {
     },
   );
   if (res.status === 429) throw new Error('Photo reading has reached its limit for now. You can still search the product by name or barcode.');
+  if (res.status === 401 || res.status === 403) {
+    console.error(`Gemini refused the API key: HTTP ${res.status}.`);
+    throw new Error('Photo reading is not working right now. You can still search the product by name or barcode.');
+  }
   if (!res.ok) throw new Error(`The Gemini API returned HTTP ${res.status}.`);
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
